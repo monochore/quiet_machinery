@@ -1,0 +1,4103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ASPERITAS v0.1.7-beta — quiet machinery</title>
+<style>
+  /* =========================================================================
+     01. DESIGN TOKENS & BASE RESET
+     ========================================================================= */
+  :root {
+    --bg: #050605;
+    --panel: rgba(9, 11, 10, 0.94);
+    --well: #040504;
+    --border-main: #5d786a;
+    --border-inner: #27342d;
+    --col-div: rgba(93, 120, 106, 0.28);
+
+    --c-green: #4e8f60;
+    --c-amber: #a67a3c;
+    --c-cyan: #487e9e;
+    --c-red: #c45858;
+    --c-red-dim: #9e4b4b;
+    --c-sage: #6a8778;
+    --c-slate: #62788c;
+    --vellum: #e6e3da;
+    --text-main: #c7d1cc;
+    --text-dim: #6e8277;
+    --mono: 'Courier New', Menlo, Monaco, Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    border-radius: 0;
+  }
+
+  html, body, #tank-canvas, #chassis, .column, .oled-container,
+  .knob-container, #matrix-deck, button, .m-cell, .m-len, .m-dice-sq,
+  .ascii-scrub, .cycle-box {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--bg);
+    color: var(--text-main);
+    font-family: var(--mono);
+    touch-action: manipulation;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* =========================================================================
+     02. FULL-FRAME BACKDROP VISUALISER & OVERLAYS
+     ========================================================================= */
+#qm-toast {
+    position: fixed;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 50;
+    pointer-events: none;
+    background: rgba(6, 8, 7, 0.96);
+    border: 1px solid var(--border-main);
+    outline: 1px solid var(--border-inner);
+    outline-offset: -4px;
+    padding: 4px 12px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: bold;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+    color: var(--vellum);
+    opacity: 0;
+    transition: opacity 0.14s ease;
+    white-space: nowrap;
+  }
+  #qm-toast.visible {
+    opacity: 1;
+  }
+
+  #drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(4, 5, 4, 0.92);
+    pointer-events: none;
+  }
+  #drop-overlay.active {
+    display: flex;
+  }
+  .drop-plaque {
+    background: var(--panel);
+    border: 1px solid var(--border-main);
+    outline: 1px solid var(--border-inner);
+    outline-offset: -6px;
+    padding: 24px 40px;
+    text-align: center;
+  }
+  .drop-title {
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: 3.5px;
+    color: var(--vellum);
+  }
+  .drop-sub {
+    margin-top: 6px;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--c-amber);
+  }
+
+  /* =========================================================================
+     03. CHASSIS LAYOUT
+     ========================================================================= */
+  #chassis-wrap {
+    position: relative;
+    z-index: 20;
+    width: 100%;
+    max-width: 940px;
+    padding: 8px;
+    display: flex;
+    justify-content: center;
+  }
+
+  #chassis {
+    position: relative;
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border-main);
+    outline: 1px solid var(--border-inner);
+    outline-offset: -5px;
+    padding: 9px 7px 8px 7px;
+    box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.94), 0 16px 48px rgba(0, 0, 0, 0.92);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+  }
+
+  #chassis::before,
+  #chassis::after {
+    position: absolute;
+    font-size: 10px;
+    line-height: 1;
+    color: var(--border-main);
+    pointer-events: none;
+  }
+  #chassis::before { content: '◈'; top: 2px; left: 3px; }
+  #chassis::after  { content: '◈'; top: 2px; right: 3px; }
+
+  .upper-deck {
+    display: grid;
+    grid-template-columns: 22px 1fr 22px;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .vertical-text {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    text-align: center;
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .panel-core {
+    display: grid;
+    grid-template-columns: 216px 1fr 1.15fr 1fr;
+    border-left: 1px solid var(--col-div);
+    border-right: 1px solid var(--col-div);
+    min-width: 0;
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 3px 8px 5px 8px;
+    border-right: 1px solid var(--col-div);
+    min-width: 0;
+  }
+  .column:last-child {
+    border-right: none;
+  }
+
+  .col-header {
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    text-align: center;
+    margin-bottom: 5px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid var(--border-inner);
+    line-height: 1.1;
+  }
+  .col-header::before { content: '· '; color: var(--border-main); }
+  .col-header::after  { content: ' ·'; color: var(--border-main); }
+
+  /* =========================================================================
+     04. COLUMN I: SOURCE, OLED + BPM & AMBER CAPTURE BUFFERS
+     ========================================================================= */
+  .oled-container {
+    width: 100%;
+    background: var(--well);
+    border: 1px solid var(--border-inner);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .scope-header-bar {
+    display: flex;
+    align-items: stretch;
+    gap: 3px;
+    width: 100%;
+  }
+
+  #scope {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    background: #030403;
+    border: 1px solid var(--border-inner);
+    cursor: pointer;
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  #bpm-readout {
+    flex: 0 0 60px;
+    background: #060807;
+    border: 1px solid var(--border-inner);
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 8px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    cursor: ns-resize;
+    touch-action: none;
+    padding: 0 2px;
+    white-space: nowrap;
+  }
+  #bpm-readout.active {
+    color: var(--vellum);
+    border-color: var(--border-main);
+  }
+
+  .oled-row {
+    display: flex;
+    width: 100%;
+    gap: 3px;
+    align-items: center;
+  }
+
+  .oled-btn {
+    flex: 1;
+    background: #080a09;
+    border: 1px solid #35453c;
+    color: var(--text-main);
+    font-family: var(--mono);
+    font-size: 7.8px;
+    font-weight: bold;
+    letter-spacing: 0.3px;
+    padding: 3px 2px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: 0.1s;
+    text-align: center;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .oled-btn:hover:not(:disabled) {
+    background: #151c18;
+    border-color: var(--border-main);
+    color: var(--vellum);
+  }
+  .oled-btn.active {
+    background: var(--vellum);
+    color: #050605;
+    border-color: var(--vellum);
+  }
+  .oled-btn.active-amber {
+    background: var(--c-amber);
+    color: #050605;
+    border-color: var(--c-amber);
+  }
+  .oled-btn.active-green {
+    background: var(--c-green);
+    color: #050605;
+    border-color: var(--c-green);
+  }
+  .oled-btn.active-cyan {
+    background: var(--c-cyan);
+    color: #050605;
+    border-color: var(--c-cyan);
+  }
+  .oled-btn.active-red {
+    background: var(--c-red);
+    color: #050605;
+    border-color: var(--c-red);
+  }
+
+  .cycle-box {
+    display: grid;
+    grid-template-columns: 15px 1fr 15px;
+    align-items: stretch;
+    width: 100%;
+    background: var(--well);
+    border: 1px solid #35453c;
+    height: 19px;
+    min-width: 0;
+  }
+  .cycle-step {
+    background: #080a09;
+    border: none;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 8.5px;
+    font-weight: bold;
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cycle-step:first-child { border-right: 1px solid var(--border-inner); }
+  .cycle-step:last-child  { border-left: 1px solid var(--border-inner); }
+  .cycle-step:hover {
+    background: #151c18;
+    color: var(--vellum);
+  }
+  .cycle-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    font-size: 7.5px;
+    font-weight: bold;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .cycle-label:hover { color: var(--vellum); }
+
+  .amber-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    width: 100%;
+    margin-top: 4px;
+  }
+  .amber-btn {
+    background: #080706;
+    border: 1px solid #473926;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 7.5px;
+    font-weight: bold;
+    padding: 3px 2px;
+    cursor: pointer;
+    text-transform: uppercase;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .amber-btn:hover {
+    background: #14110c;
+    border-color: var(--c-amber);
+    color: var(--vellum);
+  }
+  .amber-btn .amb-bar {
+    font-size: 7.5px;
+    letter-spacing: 0px;
+    color: #54442e;
+    white-space: nowrap;
+  }
+  .amber-btn.active {
+    background: #1c150c;
+    border-color: var(--c-amber);
+    color: var(--c-amber);
+  }
+  .amber-btn.active .amb-bar {
+    color: var(--vellum);
+  }
+
+  /* =========================================================================
+     05. ROTARY POTENTIOMETERS
+     ========================================================================= */
+  .knob-row {
+    display: flex;
+    justify-content: space-evenly;
+    align-items: center;
+    width: 100%;
+    margin: auto 0;
+    gap: 4px;
+  }
+
+  .knob-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+  .knob-label {
+    font-size: 7.5px;
+    font-weight: bold;
+    margin-bottom: 3px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .knob-svg {
+    width: 36px;
+    height: 36px;
+    cursor: ns-resize;
+    overflow: visible;
+    filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.75));
+    touch-action: none;
+  }
+  .knob-ticks {
+    stroke: #36453d;
+    stroke-width: 1.2px;
+  }
+  .knob-bezel {
+    fill: #090c0a;
+    stroke-width: 1.8px;
+  }
+  .knob-cap {
+    fill: #111513;
+    stroke: #28332d;
+    stroke-width: 1px;
+  }
+  .knob-indicator {
+    stroke: var(--vellum);
+    stroke-width: 2px;
+    stroke-linecap: butt;
+  }
+  .knob-readout {
+    margin-top: 2px;
+    font-family: var(--mono);
+    font-size: 7.5px;
+    color: var(--text-dim);
+  }
+  .knob-container:hover .knob-readout,
+  .knob-container.dragging .knob-readout {
+    color: var(--vellum);
+  }
+
+  .col-src .knob-bezel { stroke: var(--c-green); }   .col-src .knob-label { color: var(--c-green); }
+  .col-wea .knob-bezel { stroke: var(--c-amber); }   .col-wea .knob-label { color: var(--c-amber); }
+  .col-dee .knob-bezel { stroke: var(--c-cyan); }    .col-dee .knob-label { color: var(--c-cyan); }
+  .col-mac .knob-bezel { stroke: var(--c-red-dim); } .col-mac .knob-label { color: var(--c-red-dim); }
+
+  /* =========================================================================
+     06. UTILITY STRIP (SCATTER, DRIFT, A/B MORPH, PRESETS & VIEW)
+     ========================================================================= */
+  .utility-strip {
+    border-top: 1px solid var(--col-div);
+    margin-top: 6px;
+    padding: 5px 6px;
+    background: rgba(4, 5, 4, 0.85);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .utility-strip .oled-btn {
+    flex: 0 0 auto;
+    padding: 3px 8px;
+    font-size: 8px;
+  }
+
+  .util-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .ascii-scrub {
+    height: 19px;
+    background: var(--well);
+    border: 1px solid #35453c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    font-size: 8.5px;
+    letter-spacing: 0px;
+    color: var(--vellum);
+    cursor: ew-resize;
+    touch-action: none;
+    white-space: nowrap;
+  }
+
+  /* =========================================================================
+     07. WEATHERING MATRIX SEQUENCER + ASCII WEATHERING STRIP
+     ========================================================================= */
+  #matrix-deck {
+    border-top: 1px solid var(--col-div);
+    margin-top: 5px;
+    padding: 6px 6px 4px 6px;
+    background: rgba(5, 7, 6, 0.92);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .matrix-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    flex-wrap: wrap;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border-inner);
+  }
+
+  .matrix-title {
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: 1.4px;
+    color: var(--vellum);
+    white-space: nowrap;
+  }
+
+  .matrix-controls {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+
+  .m-btn {
+    background: #080a09;
+    border: 1px solid #35453c;
+    color: var(--text-main);
+    font-family: var(--mono);
+    font-size: 8px;
+    font-weight: bold;
+    padding: 3px 6px;
+    cursor: pointer;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .m-btn:hover {
+    border-color: var(--border-main);
+    color: var(--vellum);
+  }
+  .m-btn.active-green { background: var(--c-green); color: #050605; border-color: var(--c-green); }
+  .m-btn.active-amber { background: var(--c-amber); color: #050605; border-color: var(--c-amber); }
+  .m-btn.active-cyan  { background: var(--c-cyan);  color: #050605; border-color: var(--c-cyan); }
+  .m-btn.active-red   { background: var(--c-red);   color: #050605; border-color: var(--c-red); }
+  .m-btn.active-vel   { background: var(--vellum);  color: #050605; border-color: var(--vellum); }
+
+  .mini-knobs-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mini-knob-item {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 8px;
+    font-weight: bold;
+    cursor: ns-resize;
+    touch-action: none;
+  }
+  .mini-knob-svg {
+    width: 22px;
+    height: 22px;
+    overflow: visible;
+  }
+
+  .matrix-grid-box {
+    background: var(--well);
+    border: 1px solid var(--border-inner);
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .m-lane {
+    display: grid;
+    grid-template-columns: 44px 1fr 34px;
+    align-items: center;
+    gap: 4px;
+    height: 17px;
+  }
+
+  .m-lane-tag {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 8.5px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .m-dice-sq {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: 13px;
+    border: 1px solid #35453c;
+    background: #080a09;
+    font-size: 8.5px;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .m-dice-sq:hover {
+    border-color: var(--vellum);
+    color: var(--vellum);
+    background: #151c18;
+  }
+
+  .m-steps-row {
+    display: flex;
+    align-items: center;
+    height: 15px;
+    min-width: 0;
+  }
+
+  .m-cell {
+    flex: 1;
+    min-width: 2px;
+    height: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    font-weight: bold;
+    color: #2f3d35;
+    cursor: pointer;
+    border-right: 1px solid transparent;
+    touch-action: none;
+  }
+  .m-cell.beat-mark {
+    border-left: 1px solid #1b241f;
+  }
+  .m-cell:hover {
+    color: var(--vellum);
+  }
+  .m-lane[data-lane="0"] .m-cell.on { color: var(--c-green); }
+  .m-lane[data-lane="1"] .m-cell.on { color: var(--c-amber); }
+  .m-lane[data-lane="2"] .m-cell.on { color: var(--c-cyan); }
+  .m-lane[data-lane="3"] .m-cell.on { color: var(--c-red-dim); }
+
+  .m-cell.on.modded {
+    color: var(--c-red) !important;
+    background: rgba(196, 88, 88, 0.16);
+  }
+
+  .m-cell.head {
+    background: rgba(230, 227, 218, 0.15);
+    color: var(--vellum) !important;
+  }
+  .m-cell.head.modded {
+    background: rgba(196, 88, 88, 0.34);
+    color: var(--vellum) !important;
+  }
+
+  .m-len {
+    font-size: 8.5px;
+    font-weight: bold;
+    color: var(--text-dim);
+    text-align: right;
+    cursor: ew-resize;
+    touch-action: none;
+    white-space: nowrap;
+  }
+  .m-len:hover {
+    color: var(--vellum);
+  }
+
+  .symbology-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 7.5px;
+    color: var(--text-dim);
+    padding: 2px 2px 0 2px;
+    border-top: 1px solid #141c17;
+    margin-top: 2px;
+    letter-spacing: 0.6px;
+  }
+  .sym-red {
+    color: var(--c-red);
+    font-weight: bold;
+  }
+
+  #tank-canvas {
+    width: 100%;
+    height: 92px;
+    display: block;
+    background: #030403;
+    border-top: 1px solid var(--border-inner);
+    margin-top: 3px;
+    image-rendering: pixelated;
+  }
+  #tank-canvas.hidden-strip {
+    display: none;
+  }
+
+  /* =========================================================================
+     08. RESPONSIVE BREAKPOINTS
+     ========================================================================= */
+  @media (max-width: 860px) {
+    .upper-deck { grid-template-columns: 1fr; }
+    .vertical-text { display: none; }
+    .panel-core {
+      grid-template-columns: 1fr 1fr;
+      border-left: none;
+      border-right: none;
+      gap: 6px 0;
+    }
+    .column { border-bottom: 1px solid var(--col-div); }
+    .column:nth-child(2n) { border-right: none; }
+    .column:nth-last-child(-n+2) { border-bottom: none; }
+  }
+
+  @media (max-width: 540px) {
+    .panel-core { grid-template-columns: 1fr; }
+    .column { border-right: none; border-bottom: 1px solid var(--col-div); }
+    .column:last-child { border-bottom: none; }
+  }
+
+  #chassis {
+    width: 980px;
+    padding: 10px 8px 8px 8px;
+  }
+  .upper-deck {
+    grid-template-columns: 32px 1fr 32px;
+    height: 360px;
+  }
+  .vertical-text {
+    width: 32px;
+    height: 360px;
+    font-size: 9.5px;
+    letter-spacing: 3.5px;
+  }
+  .panel-core {
+    grid-template-columns: 238px 1fr 1.12fr 1fr;
+    height: 360px;
+    padding: 4px 0;
+  }
+  .column {
+    padding: 3px 10px 5px 10px;
+  }
+  .column.col-src {
+    justify-content: flex-start;
+    gap: 5px;
+  }
+  .col-header {
+    margin-bottom: 5px;
+  }
+  .oled-container {
+    padding: 4px;
+    gap: 3px;
+  }
+  .ab-row {
+    display: grid;
+    grid-template-columns: 22px 1fr 22px;
+    align-items: stretch;
+    width: 100%;
+    gap: 3px;
+  }
+  .ab-row .oled-btn {
+    padding: 2px 0;
+    font-size: 7.8px;
+  }
+  .ascii-scrub {
+    height: 19px;
+    padding: 0 4px;
+    font-size: 8.5px;
+  }
+  .knob-svg {
+    width: 46px;
+    height: 46px;
+  }
+  .col-src .knob-row {
+    margin: 3px 0 1px 0;
+  }
+  .col-src .knob-svg {
+    width: 36px;
+    height: 36px;
+  }
+  .col-src .knob-label {
+    font-size: 7.5px;
+    margin-bottom: 2px;
+  }
+  .amber-container {
+    margin-top: 2px;
+    gap: 4px;
+  }
+  .amber-btn {
+    padding: 4px 2px;
+    font-size: 7.8px;
+  }
+  .glow-btn {
+    width: 100%;
+    margin-top: 0;
+    padding: 4px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #080a09;
+    border: 1px solid #3c3a2c;
+    color: #9e8d6a;
+    font-family: var(--mono);
+    font-size: 7.6px;
+    font-weight: bold;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: none;
+  }
+  .glow-btn:hover:not(:disabled) {
+    background: #17150e;
+    border-color: var(--c-amber);
+    color: var(--vellum);
+  }
+  .glow-btn.locked,
+  .glow-btn:disabled {
+    opacity: 0.32;
+    border-color: #202823;
+    color: #54635b;
+    cursor: not-allowed;
+  }
+  .glow-btn.active {
+    background: rgba(214, 178, 108, 0.22);
+    border-color: #e6d3a7;
+    color: #f4ebd2;
+    box-shadow: inset 0 0 8px rgba(214, 178, 108, 0.22);
+  }
+  .glow-bar {
+    font-size: 7.4px;
+    letter-spacing: 0.5px;
+  }
+  .mini-knobs-group {
+    gap: 5px;
+  }
+  .mini-knob-item {
+    gap: 3px;
+    font-size: 7.4px;
+  }
+  .m-lane-tag {
+    justify-content: space-between;
+    width: 44px;
+    padding-right: 2px;
+  }
+  .m-dice-sq {
+    flex-shrink: 0;
+  }
+  .m-cell.tied-pitch {
+    box-shadow: inset 0 -1.5px 0 currentColor;
+  }
+  .oled-btn,
+  .m-btn,
+  .m-cell,
+  .m-dice-sq,
+  .amber-btn,
+  .glow-btn,
+  .horizon-btn {
+    transition: none;
+  }
+  #horizon-section {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin-top: 6px;
+    padding: 0 6px;
+  }
+  #horizon-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 18px;
+  }
+  .horizon-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .horizon-btn {
+    background: #080a09;
+    border: 1px solid #35453c;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 7.5px;
+    font-weight: bold;
+    letter-spacing: 0.6px;
+    padding: 2px 6px;
+    line-height: 12px;
+    cursor: pointer;
+    text-transform: uppercase;
+  }
+  .horizon-btn:hover {
+    background: #151c18;
+    border-color: var(--border-main);
+    color: var(--vellum);
+  }
+  #btn-horizon-toggle.active {
+    background: #17231c;
+    color: var(--vellum);
+    border-color: var(--border-main);
+  }
+  #btn-horizon-2x.active {
+    background: var(--c-amber);
+    border-color: var(--c-amber);
+    color: #050605;
+  }
+  #btn-horizon-2x.dimmed {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+  .legal-watermark {
+    font-size: 7px;
+    font-weight: normal;
+    letter-spacing: 0.75px;
+    color: rgba(110, 130, 119, 0.48);
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+  }
+  .ver-stamp {
+    font-size: 7.5px;
+    font-weight: bold;
+    letter-spacing: 0.9px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+  #horizon-tray {
+    width: 100%;
+    height: 84px;
+    margin-top: 4px;
+    overflow: hidden;
+    opacity: 1;
+  }
+  #horizon-tray.collapsed {
+    height: 0;
+    margin-top: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #tank-canvas {
+    width: 100%;
+    height: 84px;
+    margin-top: 0;
+    border: 1px solid var(--border-inner);
+    background: #030403;
+    display: block;
+    image-rendering: pixelated;
+  }
+</style>
+<script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
+<body>
+<!-- STATUS TOAST & DROP OVERLAY -->
+  <div id="qm-toast">INITIALIZED</div>
+  <div id="drop-overlay">
+    <div class="drop-plaque">
+      <div class="drop-title">CAST AUDIO INTO WEATHERING TANK</div>
+      <div class="drop-sub">DROP WAV · MP3 · FLAC · OGG · AIFF · M4A</div>
+    </div>
+  </div>
+
+  <!-- HARDWARE CHASSIS -->
+  <div id="chassis-wrap">
+    <div id="chassis">
+
+      <!-- UPPER DECK: 4 DSP COLUMNS -->
+      <div class="upper-deck">
+        <div class="vertical-text">ASPERITAS</div>
+
+        <div class="panel-core">
+
+          <!-- COLUMN I: SOURCE & AMBER CAPTURE BUFFERS -->
+          <div class="column col-src" data-col="src">
+            <div class="col-header" id="hdr-src">I. SOURCE</div>
+
+            <div class="oled-container">
+              <div class="scope-header-bar">
+                <canvas id="scope" width="120" height="32" title="Toggle Waveform / Seismograph"></canvas>
+                <div id="bpm-readout" title="Reads Sequencer PACE Tempo (20-180 BPM) | Drag Vertically">| | BPM</div>
+              </div>
+
+              <div class="oled-row">
+                <button class="oled-btn" id="btn-activate" title="Start / Suspend Audio Engine">ACT</button>
+                <button class="oled-btn" id="btn-mic" title="Engage Live Audio Input">MIC</button>
+                <button class="oled-btn" id="btn-file" title="Load Audio File">FILE</button>
+                <button class="oled-btn active-amber" id="btn-mon" title="Toggle Incoming Audio Monitor / Bypass Over Frozen Buffers">MON</button>
+                <button class="oled-btn" id="btn-rec" title="Record Stereo WAV Output">REC</button>
+                <input type="file" id="file-upload" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.aiff,.aif" style="display:none;">
+              </div>
+
+              <div class="cycle-box" title="Cycle Audio Input Channel">
+                <button type="button" class="cycle-step" id="btn-mic-prev">&lt;</button>
+                <div class="cycle-label" id="mic-device-label">DEFAULT INPUT</div>
+                <button type="button" class="cycle-step" id="btn-mic-next">&gt;</button>
+              </div>
+              <div class="oled-row">
+                <button class="oled-btn" id="btn-scatter" title="Randomize Dials [S]">SCATTER</button>
+                <button class="oled-btn" id="btn-drift" title="Organic Parameter Drift">DRIFT</button>
+                <button class="oled-btn" id="btn-dump" title="Store Current Preset">DUMP</button>
+              </div>
+              <div class="ab-row">
+                <button class="oled-btn" id="btn-a" title="Capture State A">A</button>
+                <div class="ascii-scrub" id="ab-scrub" title="Drag to Crossfade A / B">[■░░░░░░░]</div>
+                <button class="oled-btn" id="btn-b" title="Capture State B">B</button>
+              </div>
+              <div class="cycle-box" title="Cycle Stored Presets">
+                <button type="button" class="cycle-step" id="btn-preset-prev">&lt;</button>
+                <div class="cycle-label" id="preset-label">INITIALIZED</div>
+                <button type="button" class="cycle-step" id="btn-preset-next">&gt;</button>
+              </div>
+            </div>
+
+            <div class="knob-row" style="margin-top: 4px;">
+              <div class="knob-container">
+                <div class="knob-label">SUBLIMATE</div>
+                <svg class="knob-svg" id="sublimate" data-val="0" data-default="0" viewBox="0 0 44 44" title="Auto-Swell Attack Envelope">
+                  <g class="knob-ticks">
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/>
+                  </g>
+                  <circle class="knob-bezel" cx="22" cy="22" r="15.5"></circle>
+                  <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                  <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                </svg>
+                <div class="knob-readout" id="val-sublimate">0.00</div>
+              </div>
+
+              <div class="knob-container">
+                <div class="knob-label">UNDERTOW</div>
+                <svg class="knob-svg" id="undertow" data-val="0" data-default="0" viewBox="0 0 44 44" title="Reverse Cloud Crossfade (1.0x Upper / 0.5x Sub)">
+                  <g class="knob-ticks">
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/>
+                  </g>
+                  <circle class="knob-bezel" cx="22" cy="22" r="15.5"></circle>
+                  <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                  <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                </svg>
+                <div class="knob-readout" id="val-undertow">0.00</div>
+              </div>
+            </div>
+
+            <div class="amber-container">
+              <button type="button" class="amber-btn" id="btn-amber1" title="Latch Slö Dream Vibrato Pad (5+ min sustain; infinite at full ALEMBIC; ages warmly with PATINA) [1]">
+                <span>AMBER I</span>
+                <span class="amb-bar" id="amb1-bar">[░░░░░░]</span>
+              </button>
+              <button type="button" class="amber-btn" id="btn-amber2" title="4.0s Sound-on-Sound Tape Looper (MON off locks loop) [2]">
+                <span>AMBER II</span>
+                <span class="amb-bar" id="amb2-bar">[░░░░░░]</span>
+              </button>
+            </div>
+            <button type="button" class="glow-btn locked" id="btn-glow" disabled title="Harmonic Cross-Layer (Unlocks when both AMBER I &amp; AMBER II are latched; voiced by TRANSMUTE &amp; SWAY) [3]">
+              <span>GLOW</span>
+              <span class="glow-bar" id="glow-bar">[······]</span>
+            </button>
+          </div>
+
+          <!-- COLUMN II: WEATHERING -->
+          <div class="column col-wea" data-col="wea">
+            <div class="col-header" id="hdr-wea">II. WEATHERING</div>
+
+            <div class="knob-row">
+              <div class="knob-container">
+                <div class="knob-label">PATINA</div>
+                <svg class="knob-svg" id="rhizome" data-val="0" data-default="0" viewBox="0 0 44 44" title="Saturation &amp; Low-Pass Oxidation">
+                  <g class="knob-ticks">
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/>
+                  </g>
+                  <circle class="knob-bezel" cx="22" cy="22" r="15.5"></circle>
+                  <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                  <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                </svg>
+                <div class="knob-readout" id="val-rhizome">0.00</div>
+              </div>
+            </div>
+
+            <div class="knob-row">
+              <div class="knob-container">
+                <div class="knob-label">THICKET</div>
+                <svg class="knob-svg" id="thicket" data-val="0" data-default="0" viewBox="0 0 44 44" title="Damping &amp; Spectral Density">
+                  <g class="knob-ticks">
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/>
+                  </g>
+                  <circle class="knob-bezel" cx="22" cy="22" r="15.5"></circle>
+                  <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                  <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                </svg>
+                <div class="knob-readout" id="val-thicket">0.00</div>
+              </div>
+
+              <div class="knob-container">
+                <div class="knob-label">TIDE</div>
+                <svg class="knob-svg" id="tide" data-val="0" data-default="0" viewBox="0 0 44 44" title="Crossover Wave Oscillation">
+                  <g class="knob-ticks">
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/>
+                  </g>
+                  <circle class="knob-bezel" cx="22" cy="22" r="15.5"></circle>
+                  <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                  <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                </svg>
+                <div class="knob-readout" id="val-tide">0.00</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- COLUMN III: THE DEEP -->
+          <div class="column col-dee" data-col="dee">
+            <div class="col-header" id="hdr-dee">III. THE DEEP</div>
+
+            <div class="knob-row">
+              <div class="knob-container">
+                <div class="knob-label">ALEMBIC</div>
+                <svg class="knob-svg" id="alembic" data-val="0.5" data-default="0.5" viewBox="0 0 44 44" title="4-Comb Tank Decay">
+                  <g class="knob-ticks">
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/>
+                  </g>
+                  <circle class="knob-bezel" cx="22" cy="22" r="15.5"></circle>
+                  <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                  <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                </svg>
+                <div class="knob-readout" id="val-alembic">0.50</div>
+              </div>
+
+              <div class="knob-container">
+                <div class="knob-label">TRANSMUTE</div>
+                <svg class="knob-svg" id="transmute" data-val="0" data-default="0" viewBox="0 0 44 44" title="Multi-Tap Cascade, Dark Harmony Bloom &amp; GLOW Voicing">
+                  <g class="knob-ticks">
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/>
+                  </g>
+                  <circle class="knob-bezel" cx="22" cy="22" r="15.5"></circle>
+                  <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                  <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                </svg>
+                <div class="knob-readout" id="val-transmute">0.00</div>
+              </div>
+            </div>
+
+            <div class="knob-row">
+              <div class="knob-container">
+                <div class="knob-label">SWAY</div>
+                <svg class="knob-svg" id="sway" data-val="0" data-default="0" viewBox="0 0 44 44" title="Comb Pitch Drift &amp; Turbulence">
+                  <g class="knob-ticks">
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/>
+                  </g>
+                  <circle class="knob-bezel" cx="22" cy="22" r="15.5"></circle>
+                  <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                  <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                </svg>
+                <div class="knob-readout" id="val-sway">0.00</div>
+              </div>
+
+              <div class="knob-container">
+                <div class="knob-label">DISTILL</div>
+                <svg class="knob-svg" id="distill" data-val="0" data-default="0" viewBox="0 0 44 44" title="RMS Compression &amp; Saturation">
+                  <g class="knob-ticks">
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/>
+                  </g>
+                  <circle class="knob-bezel" cx="22" cy="22" r="15.5"></circle>
+                  <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                  <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                </svg>
+                <div class="knob-readout" id="val-distill">0.00</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- COLUMN IV: MACROS -->
+          <div class="column col-mac" data-col="mac">
+            <div class="col-header" id="hdr-mac">IV. MACROS</div>
+
+            <div class="knob-row">
+              <div class="knob-container">
+                <div class="knob-label">OUROBOROS</div>
+                <svg class="knob-svg" id="ouroboros" data-val="0" data-default="0" viewBox="0 0 44 44" title="Tank-to-Input Feedback Loop">
+                  <g class="knob-ticks">
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/>
+                  </g>
+                  <circle class="knob-bezel" cx="22" cy="22" r="15.5"></circle>
+                  <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                  <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                </svg>
+                <div class="knob-readout" id="val-ouroboros">0.00</div>
+              </div>
+            </div>
+
+            <div class="knob-row">
+              <div class="knob-container">
+                <div class="knob-label">ENTROPY</div>
+                <svg class="knob-svg" id="entropy" data-val="0" data-default="0" viewBox="0 0 44 44" title="Organic Tape Drift &amp; Spectral Weathering">
+                  <g class="knob-ticks">
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/>
+                  </g>
+                  <circle class="knob-bezel" cx="22" cy="22" r="15.5"></circle>
+                  <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                  <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                </svg>
+                <div class="knob-readout" id="val-entropy">0.00</div>
+              </div>
+
+              <div class="knob-container">
+                <div class="knob-label">VEIL</div>
+                <svg class="knob-svg" id="veil" data-val="0.5" data-default="0.5" viewBox="0 0 44 44" title="Dry Live / Wet &amp; Captured Equal-Power Blend">
+                  <g class="knob-ticks">
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/>
+                    <line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/>
+                  </g>
+                  <circle class="knob-bezel" cx="22" cy="22" r="15.5"></circle>
+                  <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                  <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                </svg>
+                <div class="knob-readout" id="val-veil">0.50</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="vertical-text">WEATHERING ENGINE</div>
+      </div>
+
+
+      <!-- WEATHERING MATRIX SEQUENCER + GEOMETRIC AMBER WEATHERING STRIP -->
+      <div id="matrix-deck">
+        <div class="matrix-header">
+          <span class="matrix-title">WEATHERING MATRIX</span>
+
+          <div class="matrix-controls">
+            <button type="button" class="m-btn active-green" id="m-lane-0" data-lane="0" title="Lane I: Amber I Melodic Voice I (Drag ↑↓ for LOFT Height; = Ties Glide)">I. AMB I</button>
+            <button type="button" class="m-btn" id="m-lane-1" data-lane="1" title="Lane II: Amber II Counter-Melody II (Drag ↑↓ for LOFT Height; = Ties Glide)">II. AMB II</button>
+            <button type="button" class="m-btn" id="m-lane-2" data-lane="2" title="Lane III: Undertow Reverse Expression (Drag ↓ Half-Speed Abyssal Drag · ↑ Bright Reverse Surge)">III. UNDR</button>
+            <button type="button" class="m-btn" id="m-lane-3" data-lane="3" title="Lane IV: Weathering Tone &amp; Space (Drag ↓ Submerged Patina Pocket · ↑ Open Resonant Tide Bloom)">IV. FLTR</button>
+          </div>
+
+          <div class="matrix-controls">
+            <button type="button" class="m-btn" id="btn-seq-toggle" title="Start / Stop Sequencer [Space]">SEQ: OFF</button>
+            <button type="button" class="m-btn" id="btn-seq-hold" title="Edit Mode: Click Steps to Place Held (=) Gates">HOLD</button>
+            <div class="m-btn" id="btn-seq-len" title="Drag Horizontally to Resize Selected Lane (1 - 64 Steps)" style="cursor:ew-resize; touch-action:none;">LEN: 16</div>
+            <button type="button" class="m-btn" id="btn-seq-page" title="Cycle 16-Step Page View">PG: 1/1</button>
+            <button type="button" class="m-btn" id="btn-seq-clr" title="Clear Selected Lane Steps">CLR</button>
+          </div>
+
+          <!-- 4 Mini Rotary Encoders (PACE, SUS, GROW, DRAG) -->
+          <div class="mini-knobs-group">
+            <div class="mini-knob-item" id="mk-pace" data-val="0.50" style="color:var(--c-amber);" title="Logarithmic Master Tempo (20 - 180 BPM)">
+              <span>PACE</span>
+              <svg class="mini-knob-svg" viewBox="0 0 26 26">
+                <circle cx="13" cy="13" r="10" fill="#090c0a" stroke="#a67a3c" stroke-width="1.6"/>
+                <line class="mk-ind" x1="13" y1="13" x2="13" y2="5" stroke="#e6e3da" stroke-width="1.6"/>
+              </svg>
+            </div>
+            <div class="mini-knob-item" id="mk-sus" data-val="0.50" style="color:var(--c-cyan);" title="Tempo-Proportional Envelope Contour: Chop to Liquid Swell (SUS)">
+              <span>SUS</span>
+              <svg class="mini-knob-svg" viewBox="0 0 26 26">
+                <circle cx="13" cy="13" r="10" fill="#090c0a" stroke="#487e9e" stroke-width="1.6"/>
+                <line class="mk-ind" x1="13" y1="13" x2="13" y2="5" stroke="#e6e3da" stroke-width="1.6"/>
+              </svg>
+            </div>
+            <div class="mini-knob-item" id="mk-loft" data-val="0.58" style="color:var(--vellum);" title="Harmonic Elevation Contour (LOFT)">
+              <span>LOFT</span>
+              <svg class="mini-knob-svg" viewBox="0 0 26 26">
+                <circle cx="13" cy="13" r="10" fill="#090c0a" stroke="#c8b694" stroke-width="1.6"/>
+                <line class="mk-ind" x1="13" y1="13" x2="13" y2="5" stroke="#e6e3da" stroke-width="1.6"/>
+              </svg>
+            </div>
+            <div class="mini-knob-item" id="mk-grow" data-val="0.00" style="color:var(--c-green);" title="Stochastic Step Evolution (GROW)">
+              <span>GROW</span>
+              <svg class="mini-knob-svg" viewBox="0 0 26 26">
+                <circle cx="13" cy="13" r="10" fill="#090c0a" stroke="#4e8f60" stroke-width="1.6"/>
+                <line class="mk-ind" x1="13" y1="13" x2="13" y2="5" stroke="#e6e3da" stroke-width="1.6"/>
+              </svg>
+            </div>
+            <div class="mini-knob-item" id="mk-drag" data-val="0.00" style="color:var(--c-red-dim);" title="Micro-Timing Swing / Drag (DRAG)">
+              <span>DRAG</span>
+              <svg class="mini-knob-svg" viewBox="0 0 26 26">
+                <circle cx="13" cy="13" r="10" fill="#090c0a" stroke="#9e4b4b" stroke-width="1.6"/>
+                <line class="mk-ind" x1="13" y1="13" x2="13" y2="5" stroke="#e6e3da" stroke-width="1.6"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4-LANE DOTTED POLYMETRIC GRID + SYMBOLOGY KEY + WEATHERING STRIP -->
+        <div class="matrix-grid-box">
+          <div id="matrix-lanes"></div>
+          <div class="symbology-bar">
+            <span>KEY: &nbsp;[·] REST &nbsp; [|] PULSE &nbsp; [=] TIE &nbsp; [▁–▇] EXPR</span>
+            <span id="edit-mode-readout">CLICK: ·→|→= · DRAG ↑↓: EXPR</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="horizon-section">
+        <div id="horizon-bar">
+          <div class="horizon-group">
+            <button type="button" class="horizon-btn active" id="btn-horizon-toggle" title="Expand or Collapse Geometric Amber Weathering Strip">HORIZON</button>
+            <button type="button" class="horizon-btn" id="btn-horizon-2x" title="Toggle 2X High-Density Weathering Strip">2X REZ</button>
+          </div>
+          <span class="legal-watermark">&copy; 2026 Daniel James Corker / quiet machinery &middot; All Rights Reserved</span>
+          <div class="horizon-group">
+            <span class="ver-stamp" id="ver-stamp">v0.1.7-beta</span>
+          </div>
+        </div>
+        <div id="horizon-tray">
+          <canvas id="tank-canvas" width="900" height="84" title="Real-Time Geometric Amber Weathering Strip"></canvas>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ===========================================================================
+     01. AUDIO WORKLET DSP ENGINE (LOCKED GOLD CORE + CLOUD & SPAWNED AMBERS)
+     =========================================================================== */
+  const workletString = `
+  class SafeDelay {
+    constructor(size) {
+      this.size = Math.max(16, size | 0);
+      this.buf = new Float32Array(this.size);
+      this.writeIdx = 0;
+    }
+    copyFrom(other) {
+      this.buf.set(other.buf);
+      this.writeIdx = other.writeIdx;
+    }
+    write(val) {
+      if (!Number.isFinite(val)) val = 0;
+      this.buf[this.writeIdx] = val;
+      this.writeIdx = (this.writeIdx + 1) % this.size;
+    }
+    read(sAgo) {
+      if (!Number.isFinite(sAgo)) sAgo = 0;
+      sAgo = Math.max(0, Math.min(sAgo, this.size - 2));
+      let rPos = this.writeIdx - sAgo;
+      while (rPos < 0) rPos += this.size;
+      const fl = Math.floor(rPos);
+      let i1 = fl % this.size;
+      if (i1 < 0) i1 += this.size;
+      const i2 = (i1 + 1) % this.size;
+      const frac = rPos - fl;
+      const out = this.buf[i1] + frac * (this.buf[i2] - this.buf[i1]);
+      return Number.isFinite(out) ? out : 0;
+    }
+  }
+
+  class SafeAllpass {
+    constructor(size, gain) {
+      this.size = Math.max(8, size | 0);
+      this.gain = gain;
+      this.buf = new Float32Array(this.size);
+      this.idx = 0;
+    }
+    process(input) {
+      if (!Number.isFinite(input)) input = 0;
+      const delayed = this.buf[this.idx];
+      let v = input + delayed * this.gain;
+      if (!Number.isFinite(v)) v = 0;
+      if (v > 2.5) v = 2.5;
+      else if (v < -2.5) v = -2.5;
+      const out = delayed - v * this.gain;
+      this.buf[this.idx] = v;
+      this.idx = (this.idx + 1) % this.size;
+      return Number.isFinite(out) ? out : 0;
+    }
+  }
+
+  class AsperitasProcessor extends AudioWorkletProcessor {
+    constructor() {
+      super();
+      this.sr = sampleRate;
+      this.srRatio = this.sr / 44100.0;
+      this.TWOPI = Math.PI * 2.0;
+      this.HALFPI = Math.PI * 0.5;
+      this.dcCoeff = Math.pow(0.995, 44100.0 / this.sr);
+
+      this.p = {
+        sublimate: 0, alembic: 0.5, thicket: 0, veil: 0.5,
+        rhizome: 0, tide: 0, sway: 0,
+        transmute: 0, distill: 0, ouroboros: 0, entropy: 0, undertow: 0,
+        amber: 0, amber2: 0, glow: 0, input_mon: 1.0,
+        tempo_mult: 1.0,
+        seq_sus: 0.5,
+        seq_loft: 0.58,
+        step_dur_sec: 0.25,
+        seq_amb1_active: 0.0,
+        seq_amb2_active: 0.0,
+        seq_amb1_pitch: 0.0,
+        seq_amb2_pitch: 0.0,
+        seq_undertow_add: 0.0,
+        seq_undertow_expr: 0.0,
+        seq_filter_mod: 0.0,
+        seq_filter_expr: 0.0
+      };
+
+      this.env1 = 0.0;
+      this.env2 = 0.0;
+      this.gate1Count = 0;
+      this.gate2Count = 0;
+      this.env1Peak = 1.0;
+      this.env2Peak = 1.0;
+      this.mel1GlideActive = false;
+      this.mel2GlideActive = false;
+
+      this.port.onmessage = (e) => {
+        const d = e.data;
+        if (!d) return;
+        if (d.type === 'step') {
+          const stepSamples = Math.max(256, Math.round(this.p.step_dur_sec * this.sr));
+          const sus = this.p.seq_sus;
+          const singleGate = Math.max(220, Math.round(stepSamples * (0.10 + sus * 0.54)));
+          const holdGate = Math.round(stepSamples * (1.28 + sus * 0.45));
+          const pv = Number.isFinite(d.pitchVal) ? this.clamp(d.pitchVal, -1.0, 1.0) : 0.0;
+          const loft = this.clamp(this.p.seq_loft, 0.0, 1.0);
+          if (d.lane === 0) {
+            this.p.seq_amb1_active = d.active ? 1.0 : 0.0;
+            if (d.stepType > 0) this.p.seq_amb1_pitch = pv;
+            if (d.stepType === 1) {
+              // Instant stepped note articulation on | pulses (no tape-warp, musical pluck contour)
+              this.mel1GlideActive = false;
+              this.sm_mel1_ratio = this.loftRatio(loft, pv);
+              this.env1 *= 0.22;
+              this.gate1Count = singleGate;
+              this.env1Peak = 1.0;
+            } else if (d.stepType === 2) {
+              // Smooth portamento glide strictly on = tied steps
+              this.mel1GlideActive = true;
+              this.gate1Count = holdGate;
+              this.env1Peak = 0.96;
+            } else {
+              this.mel1GlideActive = false;
+              this.gate1Count = 0;
+            }
+          } else if (d.lane === 1) {
+            this.p.seq_amb2_active = d.active ? 1.0 : 0.0;
+            if (d.stepType > 0) this.p.seq_amb2_pitch = pv;
+            if (d.stepType === 1) {
+              this.mel2GlideActive = false;
+              this.sm_mel2_ratio = this.loftRatio(loft, pv);
+              this.env2 *= 0.22;
+              this.gate2Count = singleGate;
+              this.env2Peak = 1.0;
+            } else if (d.stepType === 2) {
+              this.mel2GlideActive = true;
+              this.gate2Count = holdGate;
+              this.env2Peak = 0.96;
+            } else {
+              this.mel2GlideActive = false;
+              this.gate2Count = 0;
+            }
+          }
+          return;
+        }
+        if (d.type === 'reset_seq') {
+          this.p.seq_amb1_active = 0.0;
+          this.p.seq_amb2_active = 0.0;
+          this.p.seq_amb1_pitch = 0.0;
+          this.p.seq_amb2_pitch = 0.0;
+          this.p.seq_undertow_add = 0.0;
+          this.p.seq_undertow_expr = 0.0;
+          this.p.seq_filter_mod = 0.0;
+          this.p.seq_filter_expr = 0.0;
+          this.mel1GlideActive = false;
+          this.mel2GlideActive = false;
+          this.gate1Count = 0;
+          this.gate2Count = 0;
+          return;
+        }
+        if (d.id && this.p[d.id] !== undefined) {
+          this.p[d.id] = d.value;
+        }
+      };
+
+      // AMBER I: 1.6s high-resolution Slö Dream capture ring (immutable once latched!)
+      this.amb1Len = Math.max(70560, Math.round(this.sr * 1.6));
+      // AMBER II: 4.0s Sound-on-Sound tape loop
+      this.amb2Len = Math.max(176400, Math.round(this.sr * 4.0));
+
+      this.cascade = new SafeDelay(Math.max(88200, Math.ceil(this.sr * 2.1)));
+      this.c1_delay = new SafeDelay(Math.max(44100, Math.ceil(this.sr * 1.0)));
+      this.c2_delay = new SafeDelay(Math.max(44100, Math.ceil(this.sr * 1.0)));
+      this.c3_delay = new SafeDelay(Math.max(44100, Math.ceil(this.sr * 1.0)));
+      this.c4_delay = new SafeDelay(Math.max(44100, Math.ceil(this.sr * 1.0)));
+      this.out_spread = new SafeDelay(Math.max(4410, Math.ceil(this.sr * 0.1)));
+      this.live_ring = new SafeDelay(this.amb1Len);
+      this.live2_ring = new SafeDelay(this.amb2Len);
+      this.amber_freeze = new SafeDelay(this.amb1Len);
+      this.amber2_freeze = new SafeDelay(this.amb2Len);
+
+      // Dedicated true-stereo 3-stage prime allpass diffusers for AMBER I Slö Dream pad
+      this.ap1La = new SafeAllpass(Math.max(16, Math.round(557.0 * this.srRatio)), 0.62);
+      this.ap1Lb = new SafeAllpass(Math.max(16, Math.round(1181.0 * this.srRatio)), 0.60);
+      this.ap1Lc = new SafeAllpass(Math.max(16, Math.round(1973.0 * this.srRatio)), 0.58);
+      this.ap1Ra = new SafeAllpass(Math.max(16, Math.round(643.0 * this.srRatio)), 0.62);
+      this.ap1Rb = new SafeAllpass(Math.max(16, Math.round(1307.0 * this.srRatio)), 0.60);
+      this.ap1Rc = new SafeAllpass(Math.max(16, Math.round(2221.0 * this.srRatio)), 0.58);
+
+      // Gentle ambient halo diffusers for AMBER II tape looper
+      this.ap2a = new SafeAllpass(Math.max(16, Math.round(769.0 * this.srRatio)), 0.56);
+      this.ap2b = new SafeAllpass(Math.max(16, Math.round(1543.0 * this.srRatio)), 0.54);
+      this.ap2c = new SafeAllpass(Math.max(16, Math.round(2711.0 * this.srRatio)), 0.52);
+
+      this.c1_fb = 0; this.c2_fb = 0; this.c3_fb = 0; this.c4_fb = 0;
+      this.lpf_yL = 0; this.lpf_yR = 0;
+      this.svf_lpL = 0; this.svf_bpL = 0; this.svf_lpR = 0; this.svf_bpR = 0;
+      this.tide_lpfL = 0; this.tide_lpfR = 0;
+      this.rhz_lpf1 = 0; this.rhz_lpf2 = 0; this.rhz_lpf3 = 0; this.rhz_lpf4 = 0;
+      this.amb1_lpfL = 0; this.amb1_lpfR = 0;
+      this.amb2_lpf = 0; this.amb2_loop_lpf = 0;
+      this.amb1_spawn_hp = 0; this.amb2_hp = 0;
+      this.harm_hp = 0; this.harm_lpf = 0;
+      this.mel1_hp = 0; this.mel1_lp = 0;
+      this.mel2_hp = 0; this.mel2_lp = 0;
+      this.glow_hp = 0; this.glow_lpfL = 0; this.glow_lpfR = 0;
+      this.global_tank = 0; this.ouro_hp_y = 0; this.ouro_lp_y = 0;
+      this.dc_xL = 0; this.dc_yL = 0; this.dc_xR = 0; this.dc_yR = 0;
+
+      this.sm_transmute = this.p.transmute;
+      this.sm_sway = this.p.sway;
+      this.sm_entropy = this.p.entropy;
+      this.sm_mon = 1.0;
+      this.sm_amber = 0.0;
+      this.sm_amber2 = 0.0;
+      this.sm_glow = 0.0;
+
+      // AMBER I Slö Dream latch + instant rising-edge re-capture + gradual Patina aging state
+      this.amber1_was_on = false;
+      this.amber2_was_on = false;
+      this.amb1_latched = false;
+      this.amb1_sustain_env = 1.0;
+      this.amb1_norm_gain = 1.0;
+      this.amb1_age = 0.0;
+      this.amb1_phL = 0.0;
+      this.amb1_phR = 0.37;
+      this.ph1_live_rev = 0.0;
+      this.ph1_ghost_rev = 0.0;
+      this.ph1_lift_rev = 0.33;
+      this.rev_lift_lpf = 0.0;
+      this.amb2_loop_rms = 0.0;
+      this.amb2_env_follow = 0.0;
+
+      // GLOW harmonic cross-layer dual-head phases
+      this.ph_glowA = 0.0;
+      this.ph_glowB = 0.29;
+      this.ph_glow_drift = 0.0;
+
+      // LOFT melodic sequencer heads & crisp stepped/tied ratios
+      this.mel1_ph = 0.0;
+      this.mel2_ph = 0.17;
+      this.sm_mel1_ratio = 1.0;
+      this.sm_mel2_ratio = 1.0;
+
+      this.sm_seq_amb1_act = 0.0;
+      this.sm_seq_amb2_act = 0.0;
+      this.sm_seq_undertow = 0.0;
+      this.sm_seq_undr_expr = 0.0;
+      this.sm_seq_filter = 0.0;
+      this.sm_seq_fltr_expr = 0.0;
+
+      this.ghost_phase = 0; this.ghost_phase2 = 0;
+      this.ph2_rev = 0;
+      this.ph_vib1 = 0; this.ph_vib2 = 0;
+      this.ph_harm_sub = 0; this.ph_harm_5th = 0;
+      this.ent_flutter = 0; this.ent_dip = 1.0;
+      this.ph_c1 = 0; this.ph_c2 = 0; this.ph_c3 = 0; this.ph_c4 = 0; this.ph_tide = 0;
+      this.swell_env = 0; this.wet_rms_prev = 0; this.mod_tank_inject = 0;
+      this.limGain = 1.0;
+    }
+
+    scale(val, inMin, inMax, outMin, outMax) {
+      return outMin + ((val - inMin) / (inMax - inMin)) * (outMax - outMin);
+    }
+
+    slide(x, up, dn, prev) {
+      const s = x > prev ? Math.max(1.0, up) : Math.max(1.0, dn);
+      return prev + ((x - prev) / s);
+    }
+
+    wrap01(v) {
+      let r = v - Math.floor(v);
+      return r < 0 ? r + 1.0 : r;
+    }
+
+    clamp(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    // Logical LOFT harmonic palette (0.00 unison -> octaves -> 4ths/5ths -> minor pentatonic -> open sus9)
+    loftRatio(loft, pitchVal) {
+      if (loft < 0.02 || Math.abs(pitchVal) < 0.08) return 1.0;
+      let neg, pos;
+      if (loft < 0.25) {
+        neg = [-12];
+        pos = [12];
+      } else if (loft < 0.52) {
+        neg = [-5, -12];
+        pos = [5, 7, 12];
+      } else if (loft < 0.78) {
+        neg = [-2, -5, -12];
+        pos = [3, 5, 7, 10, 12];
+      } else {
+        neg = [-5, -7, -12];
+        pos = [2, 5, 7, 9, 12];
+      }
+      let semi = 0;
+      if (pitchVal > 0) {
+        const t = this.clamp((pitchVal - 0.08) / 0.92, 0.0, 1.0);
+        const idx = Math.min(pos.length - 1, Math.floor(t * pos.length));
+        semi = pos[idx];
+      } else {
+        const t = this.clamp((-pitchVal - 0.08) / 0.92, 0.0, 1.0);
+        const idx = Math.min(neg.length - 1, Math.floor(t * neg.length));
+        semi = neg[idx];
+      }
+      return Math.pow(2.0, semi / 12.0);
+    }
+
+    // Transparent soft cushion: 100% linear below knee, gently rounds peaks above knee
+    softKnee(x, knee) {
+      const ax = Math.abs(x);
+      if (ax <= knee) return x;
+      const excess = ax - knee;
+      const room = 1.0 - knee;
+      const shaped = knee + room * Math.tanh(excess / Math.max(0.05, room));
+      return x < 0 ? -shaped : shaped;
+    }
+
+    process(ins, outs) {
+      const inputL = ins[0] ? ins[0][0] : null;
+      const inputR = (ins[0] && ins[0][1]) ? ins[0][1] : inputL;
+      const outL = outs[0][0];
+      const outR = outs[0][1];
+      if (!outL || !outR) return true;
+
+      const sr = this.sr;
+      const srRatio = this.srRatio;
+      const TWOPI = this.TWOPI;
+      const HALFPI = this.HALFPI;
+      const tempoMult = this.clamp(this.p.tempo_mult || 1.0, 0.15, 3.0);
+      const sus = this.clamp(this.p.seq_sus, 0.0, 1.0);
+      const loft = this.clamp(this.p.seq_loft, 0.0, 1.0);
+      const stepSec = Math.max(0.06, this.p.step_dur_sec || 0.25);
+
+      const attSec = 0.005 + (sus * sus) * stepSec * 0.14;
+      const relSec = 0.085 + Math.pow(sus, 1.35) * stepSec * 2.10;
+      const attCoeff = 1.0 - Math.exp(-1.0 / Math.max(44.0 * srRatio, attSec * sr));
+      const relCoeff = 1.0 - Math.exp(-1.0 / Math.max(320.0 * srRatio, relSec * sr));
+      const modSlewUp = Math.max(220.0 * srRatio, attSec * sr * 1.4);
+      const modSlewDn = Math.max(320.0 * srRatio, relSec * sr * 0.45);
+
+      // Portamento glide strictly on = tied steps (16ms -> 240ms via SUS); crisp 10ms live LOFT tracking on | steps
+      const tieGlideSec = 0.016 + (sus * sus) * 0.224;
+      const tieGlideCoeff = 1.0 - Math.exp(-1.0 / Math.max(24.0 * srRatio, tieGlideSec * sr));
+      const snapTrackCoeff = 1.0 - Math.exp(-1.0 / Math.max(16.0 * srRatio, 0.010 * sr));
+      const exprSlewUp = Math.max(180.0 * srRatio, attSec * sr * 1.1);
+      const exprSlewDn = Math.max(260.0 * srRatio, relSec * sr * 0.35);
+      const targetMel1Ratio = this.loftRatio(loft, this.p.seq_amb1_pitch);
+      const targetMel2Ratio = this.loftRatio(loft, this.p.seq_amb2_pitch);
+
+      const sublimate = this.clamp(this.p.sublimate, 0.0, 1.0);
+      const alembic   = this.clamp(this.p.alembic,   0.0, 1.0);
+      const thicket   = this.clamp(this.p.thicket,   0.0, 1.0);
+      const veil      = this.clamp(this.p.veil,      0.0, 1.0);
+      const rhizome   = this.clamp(this.p.rhizome,   0.0, 1.0);
+      const tide      = this.clamp(this.p.tide,      0.0, 1.0);
+      const sway      = this.clamp(this.p.sway,      0.0, 1.0);
+      const transmute = this.clamp(this.p.transmute, 0.0, 1.0);
+      const distill   = this.clamp(this.p.distill,   0.0, 1.0);
+      const ouroboros = this.clamp(this.p.ouroboros, 0.0, 1.0);
+      const entropy   = this.clamp(this.p.entropy,   0.0, 1.0);
+      const undertow  = this.clamp(this.p.undertow,  0.0, 1.0);
+      const amber1Tgt = (this.p.amber > 1.5 ? (this.p.amber / 100.0) : this.p.amber) >= 0.5 ? 1.0 : 0.0;
+      const amber2Tgt = (this.p.amber2 > 1.5 ? (this.p.amber2 / 100.0) : this.p.amber2) >= 0.5 ? 1.0 : 0.0;
+      const glowReq   = (this.p.glow > 1.5 ? (this.p.glow / 100.0) : this.p.glow) >= 0.5 ? 1.0 : 0.0;
+      const glowTgt   = (amber1Tgt >= 0.5 && amber2Tgt >= 0.5 && glowReq >= 0.5) ? 1.0 : 0.0;
+
+      const slowSlew = 22050.0 * srRatio;
+      const amb1AttackSlew = 1500.0 * srRatio;   // ~34ms lush bloom on latch
+      const amb1ReleaseSlew = 5292.0 * srRatio;  // ~120ms smooth tail fade-out (never blocks instant re-capture!)
+      const amb2AttackSlew = 660.0 * srRatio;    // ~15ms instant tape loop grab
+      const amb2ReleaseSlew = 1320.0 * srRatio;  // ~30ms clean tape loop release
+      const glowAttackSlew = 15435.0 * srRatio;  // ~350ms velvety bloom
+      const glowReleaseSlew = 19845.0 * srRatio; // ~450ms gentle release
+      const actSlew  = 1764.0 * srRatio;
+
+      // AMBER I Slö Dream coprime stereo grain lengths + silky Hann melodic pitch windows (zero buzz / zero tape-warp)
+      const amb1BaseOff = 0.04 * sr;
+      const amb1GrainL  = 0.68 * sr;
+      const amb1GrainR  = 0.83 * sr;
+      const amb1LiveSpan = Math.max(4410.0, this.amb1Len - 16);
+      const melGrainFrozen = 0.240 * sr;
+      const melGrainLive1  = 0.140 * sr;
+      const melGrainLive2  = 0.160 * sr;
+      const glowGrain = 0.54 * sr;
+      const revLiftAlpha = this.clamp((3600.0 / sr) * TWOPI, 0.001, 1.0);
+
+      // AMBER I decay: 90s at alembic=0 -> 315s (5.25 min) at alembic=0.5 -> INFINITE at alembic>=0.92
+      let amb1DecayCoeff = 1.0;
+      if (alembic < 0.92) {
+        const t60Sec = 90.0 * Math.pow(10.0, alembic / 0.92);
+        amb1DecayCoeff = Math.exp(-6.907755279 / (t60Sec * sr));
+      }
+
+      const amb2ReadMax = this.amb2Len - 4;
+      const amb2Span = this.amb2Len - 20;
+
+      const ouro_hp_alpha = this.clamp((180.0 / sr) * TWOPI, 0.001, 1.0);
+      const ouro_lp_alpha = this.clamp((4500.0 / sr) * TWOPI, 0.001, 1.0);
+      const amb2_hp_alpha = this.clamp((65.0 / sr) * TWOPI, 0.001, 1.0);
+      const harm_hp_alpha = this.clamp((85.0 / sr) * TWOPI, 0.001, 1.0);
+      const mel_hp_alpha = this.clamp((115.0 / sr) * TWOPI, 0.001, 1.0);
+      const glow_hp_alpha = this.clamp((110.0 / sr) * TWOPI, 0.001, 1.0);
+      const tide_alpha = this.clamp((400.0 / sr) * TWOPI, 0.001, 1.0);
+      const harmSpan = 5292.0 * srRatio;
+
+      for (let i = 0; i < outL.length; i++) {
+        let rawL = inputL ? inputL[i] : 0;
+        let rawR = inputR ? inputR[i] : rawL;
+        if (!Number.isFinite(rawL)) rawL = 0;
+        if (!Number.isFinite(rawR)) rawR = 0;
+        const rawMono = (rawL + rawR) * 0.5;
+
+        this.sm_mon = this.slide(this.p.input_mon, 441.0 * srRatio, 441.0 * srRatio, this.sm_mon);
+        const dryL = rawL * this.sm_mon;
+        const dryR = rawR * this.sm_mon;
+        const in1 = rawMono * this.sm_mon;
+
+        const tgt1 = this.gate1Count > 0 ? this.env1Peak : 0.0;
+        if (this.gate1Count > 0) this.gate1Count--;
+        this.env1 += (tgt1 - this.env1) * (tgt1 > this.env1 ? attCoeff : relCoeff);
+
+        const tgt2 = this.gate2Count > 0 ? this.env2Peak : 0.0;
+        if (this.gate2Count > 0) this.gate2Count--;
+        this.env2 += (tgt2 - this.env2) * (tgt2 > this.env2 ? attCoeff : relCoeff);
+
+        const mel1Coeff = this.mel1GlideActive ? tieGlideCoeff : snapTrackCoeff;
+        const mel2Coeff = this.mel2GlideActive ? tieGlideCoeff : snapTrackCoeff;
+        this.sm_mel1_ratio += (targetMel1Ratio - this.sm_mel1_ratio) * mel1Coeff;
+        this.sm_mel2_ratio += (targetMel2Ratio - this.sm_mel2_ratio) * mel2Coeff;
+
+        this.sm_transmute = this.slide(transmute, slowSlew, slowSlew, this.sm_transmute);
+        this.sm_sway      = this.slide(sway,      slowSlew, slowSlew, this.sm_sway);
+        this.sm_entropy   = this.slide(entropy,   slowSlew, slowSlew, this.sm_entropy);
+        this.sm_amber     = this.slide(amber1Tgt, amb1AttackSlew, amb1ReleaseSlew, this.sm_amber);
+        this.sm_amber2    = this.slide(amber2Tgt, amb2AttackSlew, amb2ReleaseSlew, this.sm_amber2);
+        this.sm_glow      = this.slide(glowTgt,   glowAttackSlew, glowReleaseSlew, this.sm_glow);
+
+        this.sm_seq_amb1_act  = this.slide(this.p.seq_amb1_active,   actSlew,    actSlew,    this.sm_seq_amb1_act);
+        this.sm_seq_amb2_act  = this.slide(this.p.seq_amb2_active,   actSlew,    actSlew,    this.sm_seq_amb2_act);
+        this.sm_seq_undertow  = this.slide(this.p.seq_undertow_add,  modSlewUp,  modSlewDn,  this.sm_seq_undertow);
+        this.sm_seq_undr_expr = this.slide(this.p.seq_undertow_expr, exprSlewUp, exprSlewDn, this.sm_seq_undr_expr);
+        this.sm_seq_filter    = this.slide(this.p.seq_filter_mod,    modSlewUp,  modSlewDn,  this.sm_seq_filter);
+        this.sm_seq_fltr_expr = this.slide(this.p.seq_filter_expr,   exprSlewUp, exprSlewDn, this.sm_seq_fltr_expr);
+
+        const ent2 = this.sm_entropy * this.sm_entropy;
+        this.ghost_phase  = (this.ghost_phase  + ((0.07 + this.sm_entropy * 0.48) * tempoMult) / sr) % 1.0;
+        this.ghost_phase2 = (this.ghost_phase2 + ((0.19 + this.sm_entropy * 1.15) * tempoMult) / sr) % 1.0;
+        const g1 = Math.sin(this.ghost_phase  * TWOPI);
+        const g2 = Math.sin(this.ghost_phase2 * TWOPI);
+        const bipolar_ghost = (g1 * 0.62) + (g2 * 0.38);
+        const randJitter = Math.random() * 2.0 - 1.0;
+        this.ent_flutter += (randJitter - this.ent_flutter) * (1.0 / Math.max(1.0, 320.0 * srRatio));
+        const dipProb = (ent2 > 0.22) ? (ent2 * 0.00022 / Math.max(0.25, srRatio)) : 0.0;
+        const dipTarget = (dipProb > 0.0 && Math.random() < dipProb) ? (1.0 - ent2 * 0.56) : 1.0;
+        this.ent_dip += (dipTarget - this.ent_dip) * (dipTarget < this.ent_dip ? (0.018 / Math.max(0.25, srRatio)) : (0.00055 / Math.max(0.25, srRatio)));
+        const uni_ghost = this.clamp((bipolar_ghost * 0.5 + 0.5) * ent2, 0.0, 1.0);
+        const ghost_mod = bipolar_ghost * ent2 * 0.58;
+        const tape_warble = (bipolar_ghost * 320.0 + this.ent_flutter * 220.0) * ent2 * srRatio;
+
+        // Bipolar Lane III (UNDR) & Lane IV (FLTR) vertical expression splits
+        const uNeg = Math.max(0.0, -this.sm_seq_undr_expr) * this.clamp(this.sm_seq_undertow * 1.6, 0.0, 1.0);
+        const uPos = Math.max(0.0,  this.sm_seq_undr_expr) * this.clamp(this.sm_seq_undertow * 1.6, 0.0, 1.0);
+        const fGate = this.sm_seq_filter;
+        const fNeg = Math.max(0.0, -this.sm_seq_fltr_expr) * fGate;
+        const fPos = Math.max(0.0,  this.sm_seq_fltr_expr) * fGate;
+
+        const n_thicket   = thicket * thicket;
+        const n_rhizome   = rhizome * rhizome;
+        const n_distill   = distill;
+        const n_veil      = veil;
+        const n_sublimate = sublimate * sublimate;
+        const n_tide      = tide;
+        const n_ouro      = ouroboros * ouroboros;
+        const n_undertow  = this.clamp(undertow + this.sm_seq_undertow * (1.0 + uPos * 0.32), 0.0, 1.0);
+
+        const play_gate = Math.abs(in1) > 0.004 ? 1.0 : 0.0;
+        const swell_attack = (1.0 + (n_sublimate * 48000.0)) * srRatio;
+        this.swell_env = this.slide(play_gate, swell_attack, 6615.0 * srRatio, this.swell_env);
+        const swelled_in = in1 * (1.0 - n_sublimate) + (in1 * this.swell_env * (1.0 + (n_sublimate * 1.65))) * n_sublimate;
+
+        // Expressive, singing OUROBOROS feedback (bounded & band-shaped 180 Hz - 4.5 kHz)
+        this.ouro_hp_y = this.ouro_hp_y * (1.0 - ouro_hp_alpha) + this.global_tank * ouro_hp_alpha;
+        const ouro_clean = this.global_tank - this.ouro_hp_y;
+        this.ouro_lp_y = this.ouro_lp_y * (1.0 - ouro_lp_alpha) + ouro_clean * ouro_lp_alpha;
+        const weather_in = (swelled_in + Math.tanh(this.ouro_lp_y * n_ouro * 1.15) * 0.72 + this.mod_tank_inject) * this.ent_dip;
+
+        const t1_samp = this.scale(this.sm_transmute, 0.0, 1.0, 8820.0, 30870.0) * srRatio + tape_warble;
+        const t2_samp = this.scale(this.sm_transmute, 0.0, 1.0, 17640.0, 52920.0) * srRatio - (tape_warble * 0.65);
+        const t3_samp = this.scale(this.sm_transmute, 0.0, 1.0, 26460.0, 80000.0) * srRatio + (tape_warble * 0.40);
+
+        this.cascade.write(weather_in);
+        const tap1 = this.cascade.read(t1_samp);
+        const tap2 = this.cascade.read(t2_samp);
+        const tap3 = this.cascade.read(t3_samp);
+        const w1 = 1.0 + ghost_mod * 0.65;
+        const w2 = 1.0 - ghost_mod * 0.45;
+        const w3 = 1.0 + (uni_ghost - 0.5 * ent2) * 0.72;
+        const cascade_sig = (tap1 * w1 + tap2 * w2 + tap3 * w3) * 0.54;
+
+        // Cello-like Stereo DARK HARMONY BLOOM (-1 octave + lower-fourth resonance, NO bright shimmer)
+        this.ph_harm_sub = (this.ph_harm_sub + (0.50 / harmSpan)) % 1.0;
+        const hs1 = this.ph_harm_sub;
+        const hs2 = this.wrap01(hs1 + 0.5);
+        const hw1 = Math.sin(hs1 * Math.PI);
+        const hw2 = Math.sin(hs2 * Math.PI);
+        const harm_sub = (this.cascade.read(64.0 * srRatio + hs1 * harmSpan) * hw1)
+                       + (this.cascade.read(64.0 * srRatio + hs2 * harmSpan) * hw2);
+
+        this.ph_harm_5th = (this.ph_harm_5th + (0.25 / harmSpan)) % 1.0;
+        const hf1 = this.ph_harm_5th;
+        const hf2 = this.wrap01(hf1 + 0.5);
+        const hfw1 = Math.sin(hf1 * Math.PI);
+        const hfw2 = Math.sin(hf2 * Math.PI);
+        const harm_5th = (this.cascade.read(96.0 * srRatio + hf1 * harmSpan) * hfw1)
+                       + (this.cascade.read(96.0 * srRatio + hf2 * harmSpan) * hfw2);
+
+        const harm_raw = (harm_sub * 0.58) + (harm_5th * 0.46);
+        this.harm_hp = this.harm_hp * (1.0 - harm_hp_alpha) + harm_raw * harm_hp_alpha;
+        const harm_clean = harm_raw - this.harm_hp;
+        const harm_cut = this.scale(n_rhizome, 0.0, 1.0, 1550.0, 720.0);
+        const harm_alpha = this.clamp((harm_cut / sr) * TWOPI, 0.001, 1.0);
+        this.harm_lpf = this.harm_lpf * (1.0 - harm_alpha) + harm_clean * harm_alpha;
+
+        const live_lane2_bloom = (1.0 - this.sm_amber2) * this.sm_seq_amb2_act * this.env2 * 0.52;
+        const harm_amt = this.clamp(this.sm_transmute * 0.68 + live_lane2_bloom, 0.0, 0.95);
+        const harm_bloom_sig = this.softKnee(this.harm_lpf * 1.18, 0.72) * harm_amt;
+        const harm_bloomL = harm_bloom_sig + (harm_sub * 0.16 * harm_amt);
+        const harm_bloomR = harm_bloom_sig + (harm_5th * 0.16 * harm_amt);
+
+        const tank_input = (weather_in * (1.0 - this.sm_transmute * 0.62) + cascade_sig * (this.sm_transmute * 0.62) + harm_bloom_sig * 0.52) * 0.92;
+
+        // Mathematically guaranteed-stable Stereo Comb Cavern (loop gain strictly <= 0.958)
+        const fb_base = this.scale(Math.pow(alembic, 1.22), 0.0, 1.0, 0.18, 0.948);
+        const fb_safe = Math.min(0.958, fb_base + (n_rhizome * 0.014));
+        const mod_depth = ((this.sm_sway * 1150.0) + (uni_ghost * 420.0) + (fPos * 140.0)) * srRatio;
+
+        this.ph_c1 = (this.ph_c1 + (0.11 + this.sm_sway * 0.09) / sr) % 1.0;
+        this.ph_c2 = (this.ph_c2 + (0.14 + this.sm_sway * 0.10) / sr) % 1.0;
+        this.ph_c3 = (this.ph_c3 + (0.09 + this.sm_sway * 0.08) / sr) % 1.0;
+        this.ph_c4 = (this.ph_c4 + (0.12 + this.sm_sway * 0.09) / sr) % 1.0;
+
+        const c1 = this.c1_delay.read(2205.0 * srRatio + Math.sin(this.ph_c1 * TWOPI) * mod_depth);
+        const c2 = this.c2_delay.read(2750.0 * srRatio + Math.sin(this.ph_c2 * TWOPI) * mod_depth);
+        const c3 = this.c3_delay.read(3120.0 * srRatio + Math.sin(this.ph_c3 * TWOPI) * mod_depth);
+        const c4 = this.c4_delay.read(3500.0 * srRatio + Math.sin(this.ph_c4 * TWOPI) * mod_depth);
+
+        const rhz_cutoff = this.scale(Math.min(1.0, n_rhizome + uni_ghost * 0.26), 0.0, 1.0, 18000.0, 2600.0);
+        const rhz_alpha = this.clamp((rhz_cutoff / sr) * TWOPI, 0.001, 1.0);
+
+        this.rhz_lpf1 = this.rhz_lpf1 * (1.0 - rhz_alpha) + c1 * rhz_alpha;
+        this.rhz_lpf2 = this.rhz_lpf2 * (1.0 - rhz_alpha) + c2 * rhz_alpha;
+        this.rhz_lpf3 = this.rhz_lpf3 * (1.0 - rhz_alpha) + c3 * rhz_alpha;
+        this.rhz_lpf4 = this.rhz_lpf4 * (1.0 - rhz_alpha) + c4 * rhz_alpha;
+
+        const loopSat = 1.20;
+        this.c1_fb = (Math.tanh(this.rhz_lpf1 * loopSat) / loopSat) * fb_safe;
+        this.c2_fb = (Math.tanh(this.rhz_lpf2 * loopSat) / loopSat) * fb_safe;
+        this.c3_fb = (Math.tanh(this.rhz_lpf3 * loopSat) / loopSat) * fb_safe;
+        this.c4_fb = (Math.tanh(this.rhz_lpf4 * loopSat) / loopSat) * fb_safe;
+
+        this.c1_delay.write(tank_input + this.c1_fb);
+        this.c2_delay.write(tank_input + this.c2_fb);
+        this.c3_delay.write(tank_input + this.c3_fb);
+        this.c4_delay.write(tank_input + this.c4_fb);
+
+        // Rich, tactile POST-TANK PATINA analog tape/oxide weathering (Lane IV downward drag deepens oxide smudge)
+        const sumL = (c1 * 0.54 + c3 * 0.46 + c2 * 0.18) * 0.76;
+        const sumR = (c2 * 0.54 + c4 * 0.46 + c1 * 0.18) * 0.76;
+        const patAmt = this.clamp(n_rhizome + fNeg * 0.46, 0.0, 1.0);
+        const patDrive = 1.0 + patAmt * 3.4;
+        const patNorm = 1.0 / (1.0 + patAmt * 1.45);
+        const oxideTex = 1.0 + this.ent_flutter * patAmt * 0.16;
+        const weathL = (Math.tanh(sumL * patDrive + patAmt * 0.16 * sumL * sumL) - patAmt * 0.04 * sumL * sumL) * patNorm * oxideTex;
+        const weathR = (Math.tanh(sumR * patDrive + patAmt * 0.16 * sumR * sumR) - patAmt * 0.04 * sumR * sumR) * patNorm * oxideTex;
+        const raw_tankL = this.softKnee(sumL * (1.0 - patAmt * 0.85) + weathL * (patAmt * 0.85 + 0.15), 0.78);
+        const raw_tankR = this.softKnee(sumR * (1.0 - patAmt * 0.85) + weathR * (patAmt * 0.85 + 0.15), 0.78);
+
+        const dc_outL = raw_tankL - this.dc_xL + this.dcCoeff * this.dc_yL;
+        this.dc_xL = raw_tankL;
+        this.dc_yL = Number.isFinite(dc_outL) ? dc_outL : 0;
+        const dc_outR = raw_tankR - this.dc_xR + this.dcCoeff * this.dc_yR;
+        this.dc_xR = raw_tankR;
+        this.dc_yR = Number.isFinite(dc_outR) ? dc_outR : 0;
+        this.global_tank = (this.dc_yL + this.dc_yR) * 0.5;
+
+        // THICKET low-pass + Lane IV bipolar 2-pole SVF contour (Down: 12dB/oct submerged pocket · Up: bright resonant air)
+        const eff_thicket = this.clamp(n_thicket + (ghost_mod * 0.42) - (fPos * 0.48), 0.0, 1.0);
+        const base_cutoff = this.scale(eff_thicket, 0.0, 1.0, 18000.0, 420.0);
+        const cutoff_hz = this.clamp(base_cutoff * Math.pow(0.03, fNeg), 280.0, 18000.0);
+        const alpha = this.clamp((cutoff_hz / sr) * TWOPI, 0.001, 1.0);
+        const baseLpfL = this.lpf_yL * (1.0 - alpha) + this.dc_yL * alpha;
+        const baseLpfR = this.lpf_yR * (1.0 - alpha) + this.dc_yR * alpha;
+        this.lpf_yL = Number.isFinite(baseLpfL) ? baseLpfL : 0;
+        this.lpf_yR = Number.isFinite(baseLpfR) ? baseLpfR : 0;
+
+        // Bipolar Chamberlin SVF contour (Down: 420Hz 2-pole warm dive · Center: 1350Hz · Up: 3400Hz open harmonic air)
+        const peakHz = this.clamp(1350.0 + fPos * 2050.0 - fNeg * 930.0, 380.0, 3600.0);
+        const svfF = this.clamp(2.0 * Math.sin(Math.PI * Math.min(peakHz, sr * 0.22) / sr), 0.02, 0.65);
+        const svfQ = this.clamp(0.82 - fPos * 0.40 - fGate * 0.14, 0.36, 0.92);
+        const hpL = this.dc_yL - this.svf_lpL - svfQ * this.svf_bpL;
+        this.svf_bpL = this.clamp(this.svf_bpL + svfF * hpL, -2.0, 2.0);
+        this.svf_lpL = this.clamp(this.svf_lpL + svfF * this.svf_bpL, -2.0, 2.0);
+        const hpR = this.dc_yR - this.svf_lpR - svfQ * this.svf_bpR;
+        this.svf_bpR = this.clamp(this.svf_bpR + svfF * hpR, -2.0, 2.0);
+        this.svf_lpR = this.clamp(this.svf_lpR + svfF * this.svf_bpR, -2.0, 2.0);
+        const diveMix = this.clamp(fNeg * 0.88, 0.0, 0.88);
+        const lane4ResMix = fGate * (1.0 - fNeg * 0.85) * (0.24 + fPos * 0.62);
+        const tank_filtL = this.lpf_yL * (1.0 - diveMix) + this.svf_lpL * diveMix + this.svf_bpL * lane4ResMix;
+        const tank_filtR = this.lpf_yR * (1.0 - diveMix) + this.svf_lpR * diveMix + this.svf_bpR * lane4ResMix;
+
+        // =====================================================================
+        // AMBER I: SLÖ "DREAM" ETERNAL VIBRATO PAD + INSTANT LIVE-RING SNAPSHOT
+        // Continuously records clean_capture into live_ring so un-latching and
+        // re-latching captures fresh audio immediately with ZERO wait time.
+        // =====================================================================
+        const live_wet_mono = (tank_filtL + tank_filtR) * 0.5;
+        const clean_capture = this.softKnee(
+          rawMono * (0.85 - n_sublimate * 0.45) +
+          swelled_in * (0.30 + n_sublimate * 0.70) +
+          live_wet_mono * 0.72 +
+          harm_bloom_sig * 0.45,
+          0.86
+        );
+        this.live_ring.write(clean_capture);
+
+        const fwd_amt = Math.cos(n_undertow * HALFPI);
+        const rev_amt = Math.sin(n_undertow * HALFPI);
+
+        if (amber1Tgt >= 0.5) {
+          if (!this.amber1_was_on) {
+            this.amber1_was_on = true;
+            this.amb1_latched = true;
+            this.amber_freeze.copyFrom(this.live_ring);
+            this.amb1_sustain_env = 1.0;
+            this.amb1_age = 0.0;
+            this.amb1_phL = 0.0;
+            this.amb1_phR = 0.37;
+            let sumSq = 0.0;
+            const scanN = 256;
+            const scanSpan = amb1GrainR;
+            for (let k = 0; k < scanN; k++) {
+              const sVal = this.amber_freeze.read(amb1BaseOff + (k / scanN) * scanSpan);
+              sumSq += sVal * sVal;
+            }
+            const capRms = Math.sqrt(sumSq / scanN);
+            this.amb1_norm_gain = capRms > 0.002 ? this.clamp(0.16 / Math.max(capRms, 0.025), 0.65, 2.20) : 1.0;
+          } else {
+            this.amb1_sustain_env *= amb1DecayCoeff;
+            if (rhizome > 0.15) {
+              const patDriveRate = (rhizome - 0.15) / 0.85;
+              const ageRate = (0.0075 + patDriveRate * 0.028) / sr;
+              this.amb1_age = Math.min(1.0, this.amb1_age + ageRate);
+            } else {
+              this.amb1_age = Math.max(0.0, this.amb1_age - (0.30 / sr));
+            }
+          }
+        } else {
+          this.amber1_was_on = false;
+          if (this.amb1_latched && this.sm_amber < 0.002) {
+            this.amb1_latched = false;
+            this.amb1_sustain_env = 1.0;
+            this.amb1_norm_gain = 1.0;
+            this.amb1_age = 0.0;
+          }
+        }
+
+        const ageDepth = this.amb1_age * (0.35 + 0.65 * rhizome);
+        const amb1_deg_cut = this.scale(Math.min(1.0, n_rhizome * 0.38 + ageDepth * 0.85 + fNeg * 0.28), 0.0, 1.0, 15500.0, 960.0);
+        const amb_deg_alpha1 = this.clamp((amb1_deg_cut / sr) * TWOPI, 0.001, 1.0);
+        const amb_deg_alpha2 = this.clamp((this.scale(Math.min(1.0, n_rhizome + fNeg * 0.38), 0.0, 1.0, 16000.0, 1200.0) / sr) * TWOPI, 0.001, 1.0);
+
+        // Singing Slö Dream quadrature vibrato + gradual aged tape drift
+        const vib1Rate = 0.46 + this.sm_sway * 1.05 + ent2 * 0.42 + ageDepth * 0.24;
+        this.ph_vib1 = (this.ph_vib1 + vib1Rate / sr) % 1.0;
+        const vib1Depth = (58.0 + this.sm_sway * 165.0 + ent2 * 95.0 + ageDepth * 85.0) * srRatio;
+        const ageFlutter = this.ent_flutter * ageDepth * 42.0 * srRatio;
+        const vib1L = Math.sin(this.ph_vib1 * TWOPI) * vib1Depth + ageFlutter;
+        const vib1R = Math.cos(this.ph_vib1 * TWOPI) * vib1Depth - ageFlutter * 0.7;
+
+        const amb1Buf = this.amb1_latched ? this.amber_freeze : this.live_ring;
+
+        // Shared bipolar Lane III reverse heads (Down: 0.5x abyssal sub-reverse · Up: 1.5x bright reverse lift)
+        this.ph1_ghost_rev = (this.ph1_ghost_rev + ((this.amb1_latched ? 0.50 : 1.50) / amb1LiveSpan)) % 1.0;
+        this.ph1_lift_rev  = (this.ph1_lift_rev  + ((this.amb1_latched ? 1.50 : 2.50) / amb1LiveSpan)) % 1.0;
+        const gr1 = this.ph1_ghost_rev;
+        const gr2 = this.wrap01(gr1 + 0.5);
+        const rev_ghost = (amb1Buf.read(amb1BaseOff + gr1 * (amb1LiveSpan - amb1BaseOff)) * Math.sin(gr1 * Math.PI))
+                        + (amb1Buf.read(amb1BaseOff + gr2 * (amb1LiveSpan - amb1BaseOff)) * Math.sin(gr2 * Math.PI));
+        const lf1 = this.ph1_lift_rev;
+        const lf2 = this.wrap01(lf1 + 0.5);
+        const rev_lift_raw = (amb1Buf.read(amb1BaseOff + lf1 * (amb1LiveSpan - amb1BaseOff)) * Math.sin(lf1 * Math.PI))
+                           + (amb1Buf.read(amb1BaseOff + lf2 * (amb1LiveSpan - amb1BaseOff)) * Math.sin(lf2 * Math.PI));
+        this.rev_lift_lpf = this.rev_lift_lpf * (1.0 - revLiftAlpha) + rev_lift_raw * revLiftAlpha;
+
+        let amb1_rawL = 0.0;
+        let amb1_rawR = 0.0;
+        let live_rev_wet = 0.0;
+
+        if (this.amb1_latched) {
+          this.amb1_phL = (this.amb1_phL + (1.0 / amb1GrainL)) % 1.0;
+          this.amb1_phR = (this.amb1_phR + (1.0 / amb1GrainR)) % 1.0;
+
+          const pL1 = this.amb1_phL;
+          const pL2 = this.wrap01(pL1 + 0.5);
+          const wL1 = Math.sin(pL1 * Math.PI);
+          const wL2 = Math.sin(pL2 * Math.PI);
+
+          const pR1 = this.amb1_phR;
+          const pR2 = this.wrap01(pR1 + 0.5);
+          const wR1 = Math.sin(pR1 * Math.PI);
+          const wR2 = Math.sin(pR2 * Math.PI);
+
+          const fwdL = (this.amber_freeze.read(amb1BaseOff + (1.0 - pL1) * amb1GrainL + vib1L) * wL1)
+                     + (this.amber_freeze.read(amb1BaseOff + (1.0 - pL2) * amb1GrainL + vib1L) * wL2);
+          const fwdR = (this.amber_freeze.read(amb1BaseOff + (1.0 - pR1) * amb1GrainR + vib1R) * wR1)
+                     + (this.amber_freeze.read(amb1BaseOff + (1.0 - pR2) * amb1GrainR + vib1R) * wR2);
+
+          const revL = (this.amber_freeze.read(amb1BaseOff + pL1 * amb1GrainL + vib1L) * wL1)
+                     + (this.amber_freeze.read(amb1BaseOff + pL2 * amb1GrainL + vib1L) * wL2);
+          const revR = (this.amber_freeze.read(amb1BaseOff + pR1 * amb1GrainR + vib1R) * wR1)
+                     + (this.amber_freeze.read(amb1BaseOff + pR2 * amb1GrainR + vib1R) * wR2);
+
+          const revExprAdd = (rev_ghost * uNeg * 0.72) + (this.rev_lift_lpf * uPos * 0.58);
+          const amb1Gain = this.amb1_sustain_env * this.amb1_norm_gain;
+          let rawA1L = (fwdL * fwd_amt + (revL + revExprAdd) * rev_amt) * amb1Gain;
+          let rawA1R = (fwdR * fwd_amt + (revR + revExprAdd * 0.92) * rev_amt) * amb1Gain;
+
+          if (ageDepth > 0.005) {
+            const aDrv = 1.0 + ageDepth * 2.2;
+            const aNorm = 1.0 / (1.0 + ageDepth * 0.92);
+            const warmL = (Math.tanh(rawA1L * aDrv + ageDepth * 0.14 * rawA1L * rawA1L) - ageDepth * 0.035 * rawA1L * rawA1L) * aNorm;
+            const warmR = (Math.tanh(rawA1R * aDrv + ageDepth * 0.14 * rawA1R * rawA1R) - ageDepth * 0.035 * rawA1R * rawA1R) * aNorm;
+            rawA1L = rawA1L * (1.0 - ageDepth * 0.72) + warmL * (ageDepth * 0.72);
+            rawA1R = rawA1R * (1.0 - ageDepth * 0.72) + warmR * (ageDepth * 0.72);
+          }
+
+          amb1_rawL = rawA1L;
+          amb1_rawR = rawA1R;
+        } else {
+          this.ph1_live_rev = (this.ph1_live_rev + (2.0 / amb1LiveSpan)) % 1.0;
+          const lr1 = this.ph1_live_rev;
+          const lr2 = this.wrap01(lr1 + 0.5);
+          const lrw1 = Math.sin(lr1 * Math.PI);
+          const lrw2 = Math.sin(lr2 * Math.PI);
+          const rev_live = (this.live_ring.read(lr1 * amb1LiveSpan) * lrw1)
+                         + (this.live_ring.read(lr2 * amb1LiveSpan) * lrw2);
+
+          const rev_blend = rev_live * (1.0 - uNeg * 0.35 + uPos * 0.25) + (rev_ghost * uNeg * 0.85) + (this.rev_lift_lpf * uPos * 0.62);
+          live_rev_wet = rev_blend * n_undertow * (1.0 - this.sm_amber) * 0.94;
+          const liveTapL = this.live_ring.read(amb1BaseOff + 1400.0 * srRatio + vib1L);
+          const liveTapR = this.live_ring.read(amb1BaseOff + 2300.0 * srRatio + vib1R);
+          amb1_rawL = (liveTapL * fwd_amt) + (rev_blend * rev_amt);
+          amb1_rawR = (liveTapR * fwd_amt) + (rev_blend * rev_amt);
+        }
+
+        this.amb1_lpfL = this.amb1_lpfL * (1.0 - amb_deg_alpha1) + amb1_rawL * amb_deg_alpha1;
+        this.amb1_lpfR = this.amb1_lpfR * (1.0 - amb_deg_alpha1) + amb1_rawR * amb_deg_alpha1;
+
+        const amb1_diffL = this.ap1Lc.process(this.ap1Lb.process(this.ap1La.process(this.amb1_lpfL)));
+        const amb1_diffR = this.ap1Rc.process(this.ap1Rb.process(this.ap1Ra.process(this.amb1_lpfR)));
+        const amb1_cloudL = (amb1_diffL * 0.88) + (this.amb1_lpfL * 0.28);
+        const amb1_cloudR = (amb1_diffR * 0.88) + (this.amb1_lpfR * 0.28);
+
+        // =====================================================================
+        // MATRIX LANE I MELODIC LOFT VOICE (Exact Hann unity-sum window: 0 buzz)
+        // 240ms silky window on frozen AMBER I · 140ms on live ring; pure singing
+        // foreground melody placed slightly Left and bloomed into ALEMBIC cavern.
+        // =====================================================================
+        const m1Grain = this.amb1_latched ? melGrainFrozen : melGrainLive1;
+        const mel1StepInc = this.amb1_latched
+          ? (this.sm_mel1_ratio / m1Grain)
+          : ((1.0 - this.sm_mel1_ratio) / m1Grain);
+        this.mel1_ph = this.wrap01(this.mel1_ph + mel1StepInc);
+        const m1p1 = this.mel1_ph;
+        const m1p2 = this.wrap01(m1p1 + 0.5);
+        const m1w1 = 0.5 - 0.5 * Math.cos(m1p1 * TWOPI);
+        const m1w2 = 0.5 - 0.5 * Math.cos(m1p2 * TWOPI);
+        const m1Base = this.amb1_latched ? (amb1BaseOff + 0.12 * sr) : (64.0 * srRatio);
+        const m1Off1 = this.amb1_latched ? (m1Base + (1.0 - m1p1) * m1Grain) : (m1Base + m1p1 * m1Grain);
+        const m1Off2 = this.amb1_latched ? (m1Base + (1.0 - m1p2) * m1Grain) : (m1Base + m1p2 * m1Grain);
+        const swayMelVib = Math.sin(this.ph_vib1 * TWOPI) * (this.sm_sway * 10.0 * srRatio);
+        const mel1_raw = ((amb1Buf.read(m1Off1 + swayMelVib) * m1w1)
+                        + (amb1Buf.read(m1Off2 + swayMelVib) * m1w2))
+                       * (this.amb1_latched ? (this.amb1_sustain_env * this.amb1_norm_gain) : 1.0);
+        this.mel1_hp = this.mel1_hp * (1.0 - mel_hp_alpha) + mel1_raw * mel_hp_alpha;
+        const mel1_clean = mel1_raw - this.mel1_hp;
+        const mel1_lp_cut = this.scale(Math.min(1.0, n_rhizome * 0.60 + ageDepth * 0.35), 0.0, 1.0, 6600.0, 1650.0);
+        const mel1_lp_alpha = this.clamp((mel1_lp_cut / sr) * TWOPI, 0.001, 1.0);
+        this.mel1_lp = this.mel1_lp * (1.0 - mel1_lp_alpha) + mel1_clean * mel1_lp_alpha;
+
+        const amb1_bed_gain = 1.0 - this.sm_seq_amb1_act * 0.52;
+        const amb1_spawned = this.softKnee(this.mel1_lp * 1.32, 0.78) * this.env1 * this.sm_seq_amb1_act * 1.08;
+        const amb1_finalL = (amb1_cloudL * amb1_bed_gain) + amb1_spawned;
+        const amb1_finalR = (amb1_cloudR * amb1_bed_gain) + amb1_spawned * 0.74;
+
+        const live_lane1_voice = this.softKnee(this.mel1_lp * 1.28, 0.78) * (1.0 - this.sm_amber) * this.sm_seq_amb1_act * this.env1 * 1.04;
+        const live_lane1_L = live_lane1_voice;
+        const live_lane1_R = live_lane1_voice * 0.74;
+
+        // =====================================================================
+        // AMBER II: 4.0s BALANCED SOUND-ON-SOUND TAPE LOOPER (Instant live2_ring grab)
+        // =====================================================================
+        const amb2_capture = this.softKnee(rawMono * 0.78 + live_wet_mono * 0.28, 0.82);
+        this.live2_ring.write(amb2_capture);
+        if (amber2Tgt >= 0.5) {
+          if (!this.amber2_was_on) {
+            this.amber2_was_on = true;
+            this.amber2_freeze.copyFrom(this.live2_ring);
+            this.amb2_loop_rms = 0.0;
+          }
+        } else {
+          this.amber2_was_on = false;
+        }
+
+        const loop2_raw = this.amber2_freeze.read(amb2ReadMax);
+        this.amb2_hp = this.amb2_hp * (1.0 - amb2_hp_alpha) + loop2_raw * amb2_hp_alpha;
+        const loop2_clean = loop2_raw - this.amb2_hp;
+
+        const loop2_cut = this.scale(n_rhizome, 0.0, 1.0, 18000.0, 2600.0);
+        const loop2_lp_alpha = this.clamp((loop2_cut / sr) * TWOPI, 0.001, 1.0);
+        this.amb2_loop_lpf = this.amb2_loop_lpf * (1.0 - loop2_lp_alpha) + loop2_clean * loop2_lp_alpha;
+
+        this.amb2_loop_rms = this.slide(Math.abs(this.amb2_loop_lpf), 6615.0 * srRatio, 17640.0 * srRatio, this.amb2_loop_rms);
+        const loop2_auto_trim = this.clamp(0.28 / Math.max(this.amb2_loop_rms, 0.28), 0.55, 1.0);
+
+        const sosDecay = (this.sm_mon > 0.5)
+          ? this.clamp(0.86 - n_rhizome * 0.09 - ent2 * 0.04, 0.70, 0.88) * loop2_auto_trim
+          : 0.999;
+        const sosOverdub = (rawMono * 0.52 + live_wet_mono * 0.16) * this.sm_mon;
+        const loop2_next = this.softKnee(this.amb2_loop_lpf * sosDecay + sosOverdub, 0.74);
+        const freeze2_in = amb2_capture * (1.0 - this.sm_amber2) + loop2_next * this.sm_amber2;
+        this.amber2_freeze.write(freeze2_in);
+
+        const vib2Rate = 0.22 + this.sm_sway * 0.58 + ent2 * 0.42;
+        this.ph_vib2 = (this.ph_vib2 + vib2Rate / sr) % 1.0;
+        const vib2Depth = (16.0 + this.sm_sway * 68.0 + ent2 * 90.0) * srRatio;
+        const loop2_fwdL = this.amber2_freeze.read(amb2ReadMax - 220.0 * srRatio + Math.sin(this.ph_vib2 * TWOPI) * vib2Depth);
+        const loop2_fwdR = this.amber2_freeze.read(amb2ReadMax - 460.0 * srRatio + Math.cos(this.ph_vib2 * TWOPI) * vib2Depth);
+
+        this.ph2_rev = (this.ph2_rev + (2.0 / amb2Span)) % 1.0;
+        const rp1 = this.ph2_rev;
+        const rp2 = this.wrap01(rp1 + 0.5);
+        const rw1 = Math.sin(rp1 * Math.PI);
+        const rw2 = Math.sin(rp2 * Math.PI);
+        const loop2_rev = (this.amber2_freeze.read(rp1 * amb2Span) * rw1)
+                        + (this.amber2_freeze.read(rp2 * amb2Span) * rw2);
+
+        const amb2_raw_mono = ((loop2_fwdL + loop2_fwdR) * 0.5 * fwd_amt) + (loop2_rev * rev_amt);
+        this.amb2_lpf = this.amb2_lpf * (1.0 - amb_deg_alpha2) + amb2_raw_mono * amb_deg_alpha2;
+        this.amb2_env_follow = this.slide(Math.abs(this.amb2_lpf), 6174.0 * srRatio, 14112.0 * srRatio, this.amb2_env_follow);
+
+        const amb2_diff = this.ap2c.process(this.ap2b.process(this.ap2a.process(this.amb2_lpf)));
+        const amb2_bedL = (loop2_fwdL * 0.78 * fwd_amt) + (amb2_diff * 0.26) + (loop2_rev * 0.65 * rev_amt);
+        const amb2_bedR = (loop2_fwdR * 0.78 * fwd_amt) + (amb2_diff * 0.26) + (loop2_rev * 0.58 * rev_amt);
+
+        // =====================================================================
+        // MATRIX LANE II MELODIC COUNTER-VOICE (Exact Hann window, Stereo Right)
+        // Reads AMBER II active loop -> AMBER I frozen pad duet -> live ring.
+        // =====================================================================
+        let mel2_raw = 0.0;
+        if (this.sm_amber2 >= 0.5) {
+          this.mel2_ph = this.wrap01(this.mel2_ph + ((1.0 - this.sm_mel2_ratio) / melGrainLive2));
+          const m2p1 = this.mel2_ph;
+          const m2p2 = this.wrap01(m2p1 + 0.5);
+          const m2w1 = 0.5 - 0.5 * Math.cos(m2p1 * TWOPI);
+          const m2w2 = 0.5 - 0.5 * Math.cos(m2p2 * TWOPI);
+          const m2Base = Math.max(64.0 * srRatio, amb2ReadMax - 220.0 * srRatio - melGrainLive2);
+          mel2_raw = (this.amber2_freeze.read(m2Base + m2p1 * melGrainLive2) * m2w1)
+                   + (this.amber2_freeze.read(m2Base + m2p2 * melGrainLive2) * m2w2);
+        } else if (this.amb1_latched) {
+          this.mel2_ph = this.wrap01(this.mel2_ph + (this.sm_mel2_ratio / melGrainFrozen));
+          const m2p1 = this.mel2_ph;
+          const m2p2 = this.wrap01(m2p1 + 0.5);
+          const m2w1 = 0.5 - 0.5 * Math.cos(m2p1 * TWOPI);
+          const m2w2 = 0.5 - 0.5 * Math.cos(m2p2 * TWOPI);
+          const m2Base = amb1BaseOff + 0.20 * sr;
+          mel2_raw = ((this.amber_freeze.read(m2Base + (1.0 - m2p1) * melGrainFrozen - swayMelVib * 0.7) * m2w1)
+                    + (this.amber_freeze.read(m2Base + (1.0 - m2p2) * melGrainFrozen - swayMelVib * 0.7) * m2w2))
+                   * (this.amb1_sustain_env * this.amb1_norm_gain);
+        } else {
+          this.mel2_ph = this.wrap01(this.mel2_ph + ((1.0 - this.sm_mel2_ratio) / melGrainLive2));
+          const m2p1 = this.mel2_ph;
+          const m2p2 = this.wrap01(m2p1 + 0.5);
+          const m2w1 = 0.5 - 0.5 * Math.cos(m2p1 * TWOPI);
+          const m2w2 = 0.5 - 0.5 * Math.cos(m2p2 * TWOPI);
+          mel2_raw = (this.live_ring.read(64.0 * srRatio + m2p1 * melGrainLive2) * m2w1)
+                   + (this.live_ring.read(64.0 * srRatio + m2p2 * melGrainLive2) * m2w2);
+        }
+        this.mel2_hp = this.mel2_hp * (1.0 - mel_hp_alpha) + mel2_raw * mel_hp_alpha;
+        const mel2_clean = mel2_raw - this.mel2_hp;
+        const mel2_lp_cut = this.scale(n_rhizome, 0.0, 1.0, 5800.0, 1450.0);
+        const mel2_lp_alpha = this.clamp((mel2_lp_cut / sr) * TWOPI, 0.001, 1.0);
+        this.mel2_lp = this.mel2_lp * (1.0 - mel2_lp_alpha) + mel2_clean * mel2_lp_alpha;
+
+        const amb2_bed_gain = 1.0 - this.sm_seq_amb2_act * 0.48;
+        const amb2_spawned = this.softKnee(this.mel2_lp * 1.28, 0.76) * this.env2 * this.sm_seq_amb2_act * 1.02;
+        const amb2_finalL = (amb2_bedL * amb2_bed_gain) + amb2_spawned * 0.74;
+        const amb2_finalR = (amb2_bedR * amb2_bed_gain) + amb2_spawned;
+
+        const live_lane2_voice = this.softKnee(this.mel2_lp * 1.26, 0.76) * (1.0 - this.sm_amber2) * this.sm_seq_amb2_act * this.env2 * 1.00;
+        const live_lane2_L = live_lane2_voice * 0.74;
+        const live_lane2_R = live_lane2_voice;
+
+        // =====================================================================
+        // GLOW: SYMPATHETIC HARMONIC CROSS-LAYER (Active ONLY when AMBER I + II latched)
+        // Amber II's natural envelope breathes a gliding, darkened harmonic counter-voice
+        // pitched from Amber I; voicing evolves organically with TRANSMUTE + SWAY.
+        // =====================================================================
+        let glow_outL = 0.0;
+        let glow_outR = 0.0;
+        if (this.sm_glow > 0.0005 && this.amb1_latched) {
+          this.ph_glow_drift = (this.ph_glow_drift + (0.045 + this.sm_sway * 0.14) / sr) % 1.0;
+          const driftWave = 0.5 + 0.5 * Math.sin(this.ph_glow_drift * TWOPI);
+          const tr = this.sm_transmute;
+          let ratioA, ratioB, balB;
+          if (tr < 0.38) {
+            ratioA = 0.5;
+            ratioB = 1.4983;
+            balB = (tr / 0.38) * 0.55;
+          } else if (tr < 0.72) {
+            ratioA = 0.74915;
+            ratioB = 1.4983;
+            balB = 0.45 + ((tr - 0.38) / 0.34) * 0.25;
+          } else {
+            ratioA = 1.4983;
+            ratioB = 2.0;
+            balB = 0.30 + driftWave * 0.48;
+          }
+
+          this.ph_glowA = (this.ph_glowA + (ratioA / glowGrain)) % 1.0;
+          this.ph_glowB = (this.ph_glowB + (ratioB / glowGrain)) % 1.0;
+          const ga1 = this.ph_glowA;
+          const ga2 = this.wrap01(ga1 + 0.5);
+          const gb1 = this.ph_glowB;
+          const gb2 = this.wrap01(gb1 + 0.5);
+
+          const voiceA = (this.amber_freeze.read(amb1BaseOff + (1.0 - ga1) * glowGrain + vib1L * 0.6) * (0.5 - 0.5 * Math.cos(ga1 * TWOPI)))
+                       + (this.amber_freeze.read(amb1BaseOff + (1.0 - ga2) * glowGrain + vib1L * 0.6) * (0.5 - 0.5 * Math.cos(ga2 * TWOPI)));
+          const voiceB = (this.amber_freeze.read(amb1BaseOff + (1.0 - gb1) * glowGrain + vib1R * 0.6) * (0.5 - 0.5 * Math.cos(gb1 * TWOPI)))
+                       + (this.amber_freeze.read(amb1BaseOff + (1.0 - gb2) * glowGrain + vib1R * 0.6) * (0.5 - 0.5 * Math.cos(gb2 * TWOPI)));
+
+          const glowBase = (voiceA * (1.0 - balB * 0.45) + voiceB * balB) * this.amb1_sustain_env * this.amb1_norm_gain;
+          this.glow_hp = this.glow_hp * (1.0 - glow_hp_alpha) + glowBase * glow_hp_alpha;
+          const glowCleanL = (voiceA * 0.72 + voiceB * (balB * 0.78)) * this.amb1_sustain_env * this.amb1_norm_gain - this.glow_hp;
+          const glowCleanR = (voiceA * 0.62 + voiceB * (balB * 0.88)) * this.amb1_sustain_env * this.amb1_norm_gain - this.glow_hp;
+
+          const glowCut = this.scale(Math.min(1.0, n_rhizome + ageDepth * 0.35), 0.0, 1.0, 2450.0, 980.0);
+          const glowLpA = this.clamp((glowCut / sr) * TWOPI, 0.001, 1.0);
+          this.glow_lpfL = this.glow_lpfL * (1.0 - glowLpA) + glowCleanL * glowLpA;
+          this.glow_lpfR = this.glow_lpfR * (1.0 - glowLpA) + glowCleanR * glowLpA;
+
+          const glowContour = 0.42 + 0.58 * this.clamp(this.amb2_env_follow * 3.8, 0.0, 1.0);
+          const glowGain = this.sm_glow * glowContour * 0.78;
+          glow_outL = this.softKnee(this.glow_lpfL * 1.15, 0.74) * glowGain;
+          glow_outR = this.softKnee(this.glow_lpfR * 1.15, 0.74) * glowGain;
+        }
+
+        // Bloom sequenced melodic voices directly into the ALEMBIC cavern so notes sing in space
+        const mel1_send = (amb1_spawned * this.sm_amber) + live_lane1_voice;
+        const mel2_send = (amb2_spawned * this.sm_amber2) + live_lane2_voice;
+        this.mod_tank_inject = this.softKnee((mel1_send + mel2_send) * 0.34, 0.55);
+
+        const amber_sumL = this.softKnee((amb1_finalL * this.sm_amber * 0.88) + (amb2_finalL * this.sm_amber2 * 1.05) + glow_outL, 0.84);
+        const amber_sumR = this.softKnee((amb1_finalR * this.sm_amber * 0.88) + (amb2_finalR * this.sm_amber2 * 1.05) + glow_outR, 0.84);
+
+        const live_wetL = tank_filtL + (harm_bloomL * 0.44) + (live_rev_wet * 0.78) + live_lane1_L + live_lane2_L;
+        const live_wetR = tank_filtR + (harm_bloomR * 0.44) + (live_rev_wet * 0.70) + live_lane1_R + live_lane2_R;
+
+        const parallel_wetL = live_wetL + amber_sumL;
+        const parallel_wetR = live_wetR + amber_sumR;
+
+        // Stereo TIDE crossover wave modulation (level-compensated 1.42x; Lane IV upward drag swells stereo width)
+        this.tide_lpfL = this.tide_lpfL * (1.0 - tide_alpha) + parallel_wetL * tide_alpha;
+        this.tide_lpfR = this.tide_lpfR * (1.0 - tide_alpha) + parallel_wetR * tide_alpha;
+        const eff_tide = this.clamp(n_tide + fGate * 0.18 + fPos * 0.50, 0.0, 1.0);
+        this.ph_tide = (this.ph_tide + ((0.06 + (eff_tide * 0.30)) * tempoMult) / sr) % 1.0;
+        const tide_lfoL = Math.sin(this.ph_tide * TWOPI);
+        const tide_lfoR = Math.sin((this.ph_tide + 0.20) * TWOPI);
+        const pulse_lowL = (tide_lfoL * 0.5) + 0.5;
+        const pulse_lowR = (tide_lfoR * 0.5) + 0.5;
+        const tided_wetL = parallel_wetL * (1.0 - eff_tide) + ((this.tide_lpfL * pulse_lowL) + ((parallel_wetL - this.tide_lpfL) * (1.0 - pulse_lowL))) * 1.42 * eff_tide;
+        const tided_wetR = parallel_wetR * (1.0 - eff_tide) + ((this.tide_lpfR * pulse_lowR) + ((parallel_wetR - this.tide_lpfR) * (1.0 - pulse_lowR))) * 1.42 * eff_tide;
+
+        // Punchy, musical RMS opto-glue DISTILL
+        const wet_rms = this.slide(Math.max(Math.abs(tided_wetL), Math.abs(tided_wetR)), 4410.0 * srRatio, 4410.0 * srRatio, this.wet_rms_prev);
+        this.wet_rms_prev = wet_rms;
+        const distill_thresh = 0.46 - (n_distill * 0.34);
+        const gain_reduction = this.clamp(distill_thresh / (wet_rms + 0.015), 0.22, 1.0);
+        const distill_makeup = 1.0 + n_distill * 1.05;
+        const distGain = (1.0 - n_distill) + (gain_reduction * distill_makeup) * n_distill;
+        const distilled_wetL = this.softKnee(tided_wetL * distGain, 0.82);
+        const distilled_wetR = this.softKnee(tided_wetR * distGain, 0.82);
+
+        const amber_active_mix = Math.max(this.sm_amber, this.sm_amber2);
+        const veil_sin = Math.sin(n_veil * HALFPI);
+        const dry_level = Math.cos(n_veil * HALFPI) * (1.0 - 0.15 * amber_active_mix);
+        const wet_level = veil_sin * 1.30;
+        const amber_floor = amber_active_mix * (1.0 - veil_sin) * 0.72;
+
+        const wet_outL = Number.isFinite(distilled_wetL) ? distilled_wetL : 0;
+        const wet_outR = Number.isFinite(distilled_wetR) ? distilled_wetR : 0;
+        this.out_spread.write((wet_outL + wet_outR) * 0.5);
+        const subtle_spread = this.out_spread.read(140.0 * srRatio) * 0.14;
+
+        const procL = (dryL * dry_level) + (wet_outL * wet_level) + (amber_sumL * amber_floor);
+        const procR = (dryR * dry_level) + ((wet_outR + subtle_spread) * wet_level) + (amber_sumR * amber_floor);
+
+        // Transparent stereo-linked master safety limiter (-0.4 dBFS ceiling)
+        const safeL = Number.isFinite(procL) ? procL : 0;
+        const safeR = Number.isFinite(procR) ? procR : 0;
+        const pk = Math.max(Math.abs(safeL), Math.abs(safeR));
+        const desG = pk > 0.90 ? (0.90 / pk) : 1.0;
+        if (desG < this.limGain) this.limGain += (desG - this.limGain) * 0.35;
+        else this.limGain += (desG - this.limGain) * (1.0 / Math.max(1.0, sr * 0.08));
+        outL[i] = this.softKnee(safeL * this.limGain, 0.88);
+        outR[i] = this.softKnee(safeR * this.limGain, 0.88);
+      }
+      return true;
+    }
+  }
+  registerProcessor('asperitas-node', AsperitasProcessor);
+  `;
+
+  /* ===========================================================================
+     02. APPLICATION STATE & BLANK-SLATE 16-STEP POLYMETRIC SEQUENCER
+     =========================================================================== */
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
+
+  function paceToBpm(paceVal) {
+    return Math.round(20 * Math.pow(9, clamp(paceVal, 0, 1)));
+  }
+  function bpmToPace(bpmVal) {
+    return clamp(Math.log(clamp(bpmVal, 20, 180) / 20) / Math.log(9), 0, 1);
+  }
+
+  const state = {
+    params: {
+      sublimate: 0, undertow: 0, rhizome: 0, thicket: 0, tide: 0,
+      alembic: 0.5, transmute: 0, sway: 0, distill: 0,
+      ouroboros: 0, entropy: 0, veil: 0.5
+    },
+    amber1: false,
+    amber2: false,
+    amber1Phase: 0,
+    amber2Phase: 0,
+    glow: false,
+    glowPhase: 0,
+    inputMon: true,
+
+    isPlaying: false,
+    isDrifting: false,
+    isRecording: false,
+    scopeMode: 0,
+    expandViz: false,
+
+    seqRunning: false,
+    modEditMode: false,
+    holdEditMode: false,
+    selectedLaneIdx: 0,
+    pageIdx: 0,
+    seqTick: 0,
+    seqAccumSec: 0,
+
+    miniParams: {
+      pace: 0.50,
+      sus:  0.50,
+      loft: 0.58,
+      grow: 0.00,
+      drag: 0.00
+    },
+
+    lanes: [
+      { id: 'amb1', label: 'AMBER I',  roman: 'I.',   color: '#4e8f60', len: 16, steps: new Uint8Array(64), modFlags: new Uint8Array(64), modVals: new Float32Array(64), pitchVals: new Float32Array(64) },
+      { id: 'amb2', label: 'AMBER II', roman: 'II.',  color: '#a67a3c', len: 16, steps: new Uint8Array(64), modFlags: new Uint8Array(64), modVals: new Float32Array(64), pitchVals: new Float32Array(64) },
+      { id: 'undr', label: 'UNDERTOW', roman: 'III.', color: '#487e9e', len: 16, steps: new Uint8Array(64), modFlags: new Uint8Array(64), modVals: new Float32Array(64), pitchVals: new Float32Array(64) },
+      { id: 'fltr', label: 'FILTER',   roman: 'IV.',  color: '#9e4b4b', len: 16, steps: new Uint8Array(64), modFlags: new Uint8Array(64), modVals: new Float32Array(64), pitchVals: new Float32Array(64) }
+    ],
+
+    micDevices: [{ deviceId: '', label: 'DEFAULT INPUT' }],
+    micIdx: 0,
+    selectedMicId: '',
+
+    presets: JSON.parse(localStorage.getItem('asperitas_presets_v2') || '{}'),
+    presetKeys: ['init'],
+    presetIdx: 0,
+    stateA: null,
+    stateB: null,
+    abMix: 0
+  };
+
+  function laneHasSteps(lane) {
+    for (let s = 0; s < lane.len; s++) {
+      if (lane.steps[s] > 0) return true;
+    }
+    return false;
+  }
+
+  function rollLaneDice(lane) {
+    lane.modFlags.fill(0);
+    lane.modVals.fill(0);
+    const isMel = (lane.id === 'amb1' || lane.id === 'amb2');
+    if (isMel) {
+      const degrees = [-0.82, -0.46, 0.0, 0.32, 0.62, 0.92];
+      const allowPitch = state.miniParams.loft > 0.02;
+      const motifLen = 16;
+      const mSteps = new Uint8Array(motifLen);
+      const mPitch = new Float32Array(motifLen);
+      let degIdx = lane.id === 'amb1' ? 2 : 3;
+      const rhythms = [
+        [1, 0, 1, 2, 0, 1, 0, 1, 1, 0, 2, 0, 1, 0, 1, 0],
+        [1, 0, 0, 1, 1, 2, 0, 1, 0, 1, 0, 1, 2, 0, 0, 1],
+        [1, 2, 0, 1, 0, 1, 2, 0, 1, 0, 1, 0, 1, 2, 0, 0],
+        [0, 1, 0, 1, 2, 0, 1, 0, 0, 1, 1, 2, 0, 1, 0, 0]
+      ];
+      const pat = rhythms[Math.floor(Math.random() * rhythms.length)];
+      for (let s = 0; s < motifLen; s++) {
+        const st = pat[s];
+        mSteps[s] = st;
+        if (st > 0 && allowPitch) {
+          if (s === 0) degIdx = lane.id === 'amb1' ? 2 : (Math.random() < 0.5 ? 4 : 1);
+          else {
+            const move = Math.random() < 0.72 ? (Math.random() < 0.5 ? -1 : 1) : (Math.random() < 0.5 ? -2 : 2);
+            degIdx = Math.max(0, Math.min(degrees.length - 1, degIdx + move));
+          }
+          mPitch[s] = degrees[degIdx];
+        } else {
+          mPitch[s] = 0;
+        }
+      }
+      for (let s = 0; s < 64; s++) {
+        const m = s % motifLen;
+        lane.steps[s] = mSteps[m];
+        if (lane.steps[s] > 0 && allowPitch) {
+          const vary = (s >= motifLen && Math.random() < 0.18) ? (Math.random() < 0.5 ? -1 : 1) : 0;
+          const baseIdx = Math.max(0, degrees.indexOf(mPitch[m]));
+          lane.pitchVals[s] = degrees[Math.max(0, Math.min(degrees.length - 1, baseIdx + vary))];
+        } else {
+          lane.pitchVals[s] = 0;
+        }
+      }
+      showToast(`${lane.label} // MELODY ROLLED`);
+    } else {
+      const cp = [-0.85, -0.45, 0.0, 0.0, 0.35, 0.65, 0.95];
+      for (let s = 0; s < 64; s++) {
+        const r = Math.random();
+        if (r < 0.24) lane.steps[s] = 1;
+        else if (r < 0.36) lane.steps[s] = 2;
+        else { lane.steps[s] = 0; lane.pitchVals[s] = 0; }
+        if (lane.steps[s] > 0) {
+          lane.pitchVals[s] = cp[Math.floor(Math.random() * cp.length)];
+        }
+      }
+      showToast(`${lane.label} // CONTOUR ROLLED`);
+    }
+  }
+
+  /* ===========================================================================
+     03. TOAST & AUDIO ENGINE WIRING
+     =========================================================================== */
+  const toastEl = document.getElementById('qm-toast');
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('visible');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 1450);
+  }
+
+  let audioCtx = null;
+  let asperitasNode = null;
+  let analyzer = null;
+  let scopeData = null;
+  let recNode = null;
+  let extGain = null;
+  let micStream = null;
+  let fileSource = null;
+
+  let recBuffersL = [];
+  let recBuffersR = [];
+  let recLength = 0;
+
+  function sendParam(id, val) {
+    if (asperitasNode) {
+      asperitasNode.port.postMessage({ id, value: val });
+    }
+  }
+
+  function sendStepEvent(laneIdx, active, stepType, modVal, pitchVal = 0) {
+    if (asperitasNode) {
+      asperitasNode.port.postMessage({
+        type: 'step',
+        lane: laneIdx,
+        active,
+        stepType,
+        modVal,
+        pitchVal: pitchVal || 0
+      });
+    }
+  }
+
+  function pitchToGlyph(p) {
+    if (Math.abs(p) < 0.08) return null;
+    if (p <= -0.68) return '▁';
+    if (p <= -0.34) return '▂';
+    if (p < 0) return '▃';
+    if (p < 0.34) return '▅';
+    if (p < 0.68) return '▆';
+    return '▇';
+  }
+
+  function syncTempoAndSlewToWorklet() {
+    const bpm = paceToBpm(state.miniParams.pace);
+    const stepDurSec = (60.0 / bpm) * 0.25;
+    sendParam('tempo_mult', bpm / 60.0);
+    sendParam('step_dur_sec', stepDurSec);
+    sendParam('seq_sus', state.miniParams.sus);
+    sendParam('seq_loft', state.miniParams.loft);
+  }
+
+  function resetSequencerWorkletOverrides() {
+    if (asperitasNode) {
+      asperitasNode.port.postMessage({ type: 'reset_seq' });
+    }
+  }
+
+  function setKnobValue(knobEl, val, updateBase = true) {
+    val = clamp(val, 0, 1);
+    const id = knobEl.id;
+    knobEl.dataset.val = val.toFixed(4);
+    if (updateBase) state.params[id] = val;
+
+    const angle = -135 + val * 270;
+    const ind = knobEl.querySelector('.knob-indicator');
+    if (ind) ind.setAttribute('transform', `rotate(${angle.toFixed(1)}, 22, 22)`);
+
+    const readout = document.getElementById(`val-${id}`);
+    if (readout) readout.textContent = val.toFixed(2);
+
+    sendParam(id, val);
+  }
+
+  function syncAllParams() {
+    document.querySelectorAll('.knob-svg').forEach(k => {
+      setKnobValue(k, parseFloat(k.dataset.val), true);
+    });
+    sendParam('amber', state.amber1 ? 100 : 0);
+    sendParam('amber2', state.amber2 ? 100 : 0);
+    sendParam('glow', (state.amber1 && state.amber2 && state.glow) ? 1.0 : 0.0);
+    sendParam('input_mon', state.inputMon ? 1.0 : 0.0);
+    syncTempoAndSlewToWorklet();
+    if (!state.seqRunning) resetSequencerWorkletOverrides();
+  }
+
+  
+async function createAsperitasAudioNode(ctx, workletCode) {
+    if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+        try {
+            const blobUrl = URL.createObjectURL(new Blob([workletCode], { type: 'application/javascript' }));
+            try {
+                await ctx.audioWorklet.addModule(blobUrl);
+            } finally {
+                try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+            }
+            return new AudioWorkletNode(ctx, 'asperitas-node', { outputChannelCount: [2] });
+        } catch (_) {
+            try {
+                const dataUrl = 'data:application/javascript;charset=utf-8,' + encodeURIComponent(workletCode);
+                await ctx.audioWorklet.addModule(dataUrl);
+                return new AudioWorkletNode(ctx, 'asperitas-node', { outputChannelCount: [2] });
+            } catch (_) {
+                // Fall through to universal ScriptProcessorNode running identical DSP (fixes Safari file:// restrictions)
+            }
+        }
+    }
+
+    let ProcessorCtor = null;
+    const listeners = [];
+    class ShimWorkletProcessor {
+        constructor() {
+            this.port = {
+                set onmessage(fn) { listeners.length = 0; if (fn) listeners.push(fn); },
+                get onmessage() { return listeners[0] || null; }
+            };
+        }
+    }
+    new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', workletCode)(
+        ShimWorkletProcessor,
+        (_name, ctor) => { ProcessorCtor = ctor; },
+        ctx.sampleRate
+    );
+    if (!ProcessorCtor) throw new Error('ASPERITAS DSP core failed to initialize');
+    const dspInst = new ProcessorCtor();
+    const spNode = ctx.createScriptProcessor(1024, 2, 2);
+    const inBufs = [[null, null]];
+    const outBufs = [[null, null]];
+    spNode.onaudioprocess = (ev) => {
+        const inL = ev.inputBuffer.getChannelData(0);
+        const inR = ev.inputBuffer.numberOfChannels > 1 ? ev.inputBuffer.getChannelData(1) : inL;
+        const outL = ev.outputBuffer.getChannelData(0);
+        const outR = ev.outputBuffer.getChannelData(1);
+        inBufs[0][0] = inL;
+        inBufs[0][1] = inR;
+        outBufs[0][0] = outL;
+        outBufs[0][1] = outR;
+        dspInst.process(inBufs, outBufs);
+    };
+    spNode.port = {
+        postMessage(data) {
+            for (let i = 0; i < listeners.length; i++) listeners[i]({ data });
+        }
+    };
+    return spNode;
+}
+
+
+  async function initAudio() {
+    if (audioCtx && asperitasNode && extGain) {
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      state.isPlaying = true;
+      document.getElementById('btn-activate').classList.add('active');
+      return;
+    }
+    try {
+      const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+      if (ctx.state === 'suspended') await ctx.resume();
+      const node = await createAsperitasAudioNode(ctx, workletString);
+
+      const gain = ctx.createGain();
+      gain.connect(node);
+
+      const ana = ctx.createAnalyser();
+      ana.fftSize = 512;
+      scopeData = new Uint8Array(ana.frequencyBinCount);
+
+      const rec = ctx.createScriptProcessor(4096, 2, 2);
+      rec.onaudioprocess = (e) => {
+        if (!state.isRecording) return;
+        recBuffersL.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+        recBuffersR.push(new Float32Array(e.inputBuffer.getChannelData(1)));
+        recLength += e.inputBuffer.getChannelData(0).length;
+      };
+
+      node.connect(ana);
+      ana.connect(ctx.destination);
+      node.connect(rec);
+      rec.connect(ctx.destination);
+
+      audioCtx = ctx;
+      asperitasNode = node;
+      extGain = gain;
+      analyzer = ana;
+      recNode = rec;
+
+      state.isPlaying = true;
+      document.getElementById('btn-activate').classList.add('active');
+      syncAllParams();
+      loadAudioDevices();
+      showToast('AUDIO ENGINE ACTIVE');
+    } catch (err) {
+      audioCtx = null;
+      asperitasNode = null;
+      extGain = null;
+      analyzer = null;
+      recNode = null;
+      state.isPlaying = false;
+      document.getElementById('btn-activate').classList.remove('active');
+      showToast('AUDIO ENGINE FAILED TO START');
+      throw err;
+    }
+  }
+
+  /* ===========================================================================
+     04. HARDWARE INPUT CYCLER & FILE INGEST
+     =========================================================================== */
+  function syncMicCyclerUI() {
+    const dev = state.micDevices[state.micIdx] || { deviceId: '', label: 'DEFAULT INPUT' };
+    state.selectedMicId = dev.deviceId;
+    document.getElementById('mic-device-label').textContent = dev.label;
+  }
+
+  async function loadAudioDevices() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const inputs = devices.filter(d => d.kind === 'audioinput');
+      if (inputs.length > 0) {
+        state.micDevices = inputs.map((d, i) => ({
+          deviceId: d.deviceId,
+          label: (d.label || `AUDIO INPUT ${i + 1}`).toUpperCase()
+        }));
+        const found = state.micDevices.findIndex(d => d.deviceId === state.selectedMicId);
+        state.micIdx = found >= 0 ? found : 0;
+        syncMicCyclerUI();
+      }
+    } catch (_) {}
+  }
+
+  async function engageMic() {
+    await initAudio();
+    if (micStream) {
+      micStream.disconnect();
+      micStream = null;
+    }
+    try {
+      const constraints = {
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
+      };
+      if (state.selectedMicId) constraints.audio.deviceId = { exact: state.selectedMicId };
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      micStream = audioCtx.createMediaStreamSource(stream);
+      if (fileSource) {
+        fileSource.disconnect();
+        fileSource = null;
+        document.getElementById('btn-file').classList.remove('active');
+      }
+      micStream.connect(extGain);
+      document.getElementById('btn-mic').classList.add('active');
+      await loadAudioDevices();
+      showToast(`MIC // ${state.micDevices[state.micIdx].label}`);
+    } catch (_) {
+      showToast('MIC ACCESS DENIED OR UNAVAILABLE');
+    }
+  }
+
+  async function ingestAudioFile(file) {
+    if (!file) return;
+    try {
+      await initAudio();
+      if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+      const arrayBuf = await file.arrayBuffer();
+      const audioData = await audioCtx.decodeAudioData(arrayBuf.slice(0));
+      if (micStream) {
+        try { micStream.disconnect(); } catch (_) {}
+        micStream = null;
+        document.getElementById('btn-mic').classList.remove('active');
+      }
+      if (fileSource) {
+        try { fileSource.stop(); } catch (_) {}
+        try { fileSource.disconnect(); } catch (_) {}
+      }
+      fileSource = audioCtx.createBufferSource();
+      fileSource.buffer = audioData;
+      fileSource.loop = true;
+      fileSource.connect(extGain);
+      fileSource.start(0);
+      document.getElementById('btn-file').classList.add('active');
+      showToast(`LOADED // ${file.name.toUpperCase().slice(0, 26)}`);
+    } catch (_) {
+      showToast('UNSUPPORTED AUDIO FILE');
+    }
+  }
+
+  /* ===========================================================================
+     05. STABLE-DOM POLYMETRIC MATRIX SEQUENCER
+     =========================================================================== */
+  const bpmEl = document.getElementById('bpm-readout');
+  const matrixLanesEl = document.getElementById('matrix-lanes');
+  const editModeReadout = document.getElementById('edit-mode-readout');
+
+  const matrixDom = [];
+
+  function updateBpmAndPaceUI() {
+    const bpm = paceToBpm(state.miniParams.pace);
+    if (!state.seqRunning) {
+      bpmEl.textContent = '| | BPM';
+      bpmEl.classList.remove('active');
+    } else {
+      bpmEl.textContent = `${bpm} BPM`;
+      bpmEl.classList.add('active');
+    }
+
+    const paceEl = document.getElementById('mk-pace');
+    const paceInd = paceEl.querySelector('.mk-ind');
+    const ang = -135 + state.miniParams.pace * 270;
+    paceInd.setAttribute('transform', `rotate(${ang.toFixed(1)}, 13, 13)`);
+    syncTempoAndSlewToWorklet();
+  }
+
+  function syncMatrixHeaderUI() {
+    const selLane = state.lanes[state.selectedLaneIdx];
+    const laneColors = ['active-green', 'active-amber', 'active-cyan', 'active-red'];
+    for (let i = 0; i < 4; i++) {
+      const btn = document.getElementById(`m-lane-${i}`);
+      btn.classList.remove('active-green', 'active-amber', 'active-cyan', 'active-red');
+      if (i === state.selectedLaneIdx) btn.classList.add(laneColors[i]);
+    }
+
+    
+    document.getElementById('btn-seq-hold').classList.toggle('active-amber', state.holdEditMode);
+    document.getElementById('btn-seq-len').textContent = `LEN: ${selLane.len}`;
+
+    const maxPages = Math.max(1, Math.ceil(selLane.len / 16));
+    if (state.pageIdx >= maxPages) state.pageIdx = 0;
+    document.getElementById('btn-seq-page').textContent = `PG: ${state.pageIdx + 1}/${maxPages}`;
+
+    if (state.modEditMode) {
+      editModeReadout.textContent = 'EDIT: MODULATION (RED)';
+      editModeReadout.style.color = 'var(--c-red)';
+    } else if (state.holdEditMode) {
+      editModeReadout.textContent = 'EDIT: TIE GATE (=)';
+      editModeReadout.style.color = 'var(--c-amber)';
+    } else {
+      editModeReadout.textContent = 'CLICK: ·→|→= · DRAG ↑↓: EXPR';
+      editModeReadout.style.color = 'var(--text-dim)';
+    }
+  }
+
+  function buildMatrixGridDOM() {
+    matrixLanesEl.innerHTML = '';
+    matrixDom.length = 0;
+
+    state.lanes.forEach((lane, lIdx) => {
+      const row = document.createElement('div');
+      row.className = 'm-lane';
+      row.dataset.lane = String(lIdx);
+
+      const tag = document.createElement('div');
+      tag.className = 'm-lane-tag';
+      tag.style.color = lane.color;
+
+      const romanSpan = document.createElement('span');
+      romanSpan.textContent = lane.roman;
+      romanSpan.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        state.selectedLaneIdx = lIdx;
+        syncMatrixHeaderUI();
+        updateMatrixGridDOM();
+      });
+
+      const diceSq = document.createElement('span');
+      diceSq.className = 'm-dice-sq';
+      diceSq.textContent = '⚄';
+      diceSq.title = `Roll Musical Steps & Vertical Expression for ${lane.label}`;
+      diceSq.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        rollLaneDice(lane);
+        updateMatrixGridDOM();
+      });
+
+      tag.appendChild(romanSpan);
+      tag.appendChild(diceSq);
+
+      const stepsRow = document.createElement('div');
+      stepsRow.className = 'm-steps-row';
+      const cells = [];
+
+      for (let col = 0; col < 16; col++) {
+        const cell = document.createElement('div');
+        cell.className = 'm-cell' + (col % 4 === 0 ? ' beat-mark' : '');
+        cell.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          const stepIdx = state.pageIdx * 16 + col;
+          if (stepIdx >= lane.len) return;
+          if (state.holdEditMode) {
+            lane.steps[stepIdx] = (lane.steps[stepIdx] === 2) ? 0 : 2;
+            if (lane.steps[stepIdx] === 0) { lane.modFlags[stepIdx] = 0; lane.modVals[stepIdx] = 0; lane.pitchVals[stepIdx] = 0; }
+            updateMatrixGridDOM();
+          } else {
+            const startY = e.clientY;
+            const startP = lane.pitchVals[stepIdx] || 0;
+            let moved = false;
+            const onMove = (ev) => {
+              const dy = startY - ev.clientY;
+              if (!moved && Math.abs(dy) >= 6) {
+                moved = true;
+                if (lane.steps[stepIdx] === 0) lane.steps[stepIdx] = 1;
+              }
+              if (moved) {
+                let np = clamp(startP + dy / 56.0, -1.0, 1.0);
+                if (Math.abs(np) < 0.08) np = 0.0;
+                lane.pitchVals[stepIdx] = np;
+                updateMatrixGridDOM();
+              }
+            };
+            const onUp = () => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              window.removeEventListener('pointercancel', onUp);
+              if (!moved) {
+                lane.steps[stepIdx] = (lane.steps[stepIdx] + 1) % 3;
+                if (lane.steps[stepIdx] === 0) { lane.modFlags[stepIdx] = 0; lane.modVals[stepIdx] = 0; lane.pitchVals[stepIdx] = 0; }
+                updateMatrixGridDOM();
+              }
+            };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+          }
+        });
+        stepsRow.appendChild(cell);
+        cells.push(cell);
+      }
+
+      const lenEl = document.createElement('div');
+      lenEl.className = 'm-len';
+      lenEl.title = 'Drag Horizontally to Set Uneven Step Length (1 - 64)';
+
+      let dragLen = false, startX = 0, startLen = lane.len;
+      lenEl.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        dragLen = true;
+        startX = e.clientX;
+        startLen = lane.len;
+        state.selectedLaneIdx = lIdx;
+        syncMatrixHeaderUI();
+        try { lenEl.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      lenEl.addEventListener('pointermove', (e) => {
+        if (!dragLen) return;
+        const nextLen = clamp(startLen + Math.round((e.clientX - startX) / 5), 1, 64);
+        if (nextLen !== lane.len) {
+          lane.len = nextLen;
+          syncMatrixHeaderUI();
+          updateMatrixGridDOM();
+        }
+      });
+      const endLen = (e) => {
+        if (!dragLen) return;
+        dragLen = false;
+        try { lenEl.releasePointerCapture(e.pointerId); } catch (_) {}
+      };
+      lenEl.addEventListener('pointerup', endLen);
+      lenEl.addEventListener('pointercancel', endLen);
+
+      row.appendChild(tag);
+      row.appendChild(stepsRow);
+      row.appendChild(lenEl);
+      matrixLanesEl.appendChild(row);
+      matrixDom.push({ cells, lenEl });
+    });
+  }
+
+  function updateMatrixGridDOM() {
+    const pageOffset = state.pageIdx * 16;
+
+    state.lanes.forEach((lane, lIdx) => {
+      const domLane = matrixDom[lIdx];
+      if (!domLane) return;
+
+      domLane.lenEl.textContent = `/${lane.len}`;
+      const activeStep = state.seqRunning ? (state.seqTick % lane.len) : -1;
+
+      for (let col = 0; col < 16; col++) {
+        const cell = domLane.cells[col];
+        const stepIdx = pageOffset + col;
+        const inRange = stepIdx < lane.len;
+        const stepVal = inRange ? lane.steps[stepIdx] : 0;
+        const isMod = inRange && stepVal > 0 && lane.modFlags[stepIdx] === 1;
+        const isHead = inRange && (stepIdx === activeStep);
+
+        const pGlyph = (inRange && stepVal > 0) ? pitchToGlyph(lane.pitchVals[stepIdx]) : null;
+        cell.className = 'm-cell' +
+          (col % 4 === 0 ? ' beat-mark' : '') +
+          (stepVal > 0 ? ' on' : '') +
+          (isHead ? ' head' : '') +
+          (pGlyph && stepVal === 2 ? ' tied-pitch' : '');
+
+        if (!inRange) {
+          cell.textContent = ' ';
+          cell.style.cursor = 'default';
+        } else {
+          cell.style.cursor = 'ns-resize';
+          if (pGlyph) {
+            cell.textContent = isHead ? ('[' + pGlyph + ']') : pGlyph;
+          } else if (stepVal === 2) {
+            cell.textContent = isHead ? '[=]' : '=';
+          } else if (stepVal === 1) {
+            cell.textContent = isHead ? '[|]' : '|';
+          } else {
+            cell.textContent = '·';
+          }
+        }
+      }
+    });
+  }
+
+  function advanceSequencerStep() {
+    state.seqTick++;
+
+    const grow = state.miniParams.grow;
+    const contourPalette = [-0.82, -0.46, 0.0, 0.32, 0.62, 0.92];
+    if (grow > 0.02) {
+      state.lanes.forEach((lane, lIdx) => {
+        if (!laneHasSteps(lane)) return;
+        const allowExpr = (lIdx >= 2) || (state.miniParams.loft > 0.02);
+        if (Math.random() < grow * 0.20) {
+          const idx = Math.floor(Math.random() * lane.len);
+          const next = lane.steps[idx] ? 0 : (Math.random() < 0.28 ? 2 : 1);
+          lane.steps[idx] = next;
+          if (next === 0) {
+            lane.pitchVals[idx] = 0;
+          } else if (allowExpr && Math.random() < 0.70) {
+            lane.pitchVals[idx] = contourPalette[Math.floor(Math.random() * contourPalette.length)];
+          }
+        } else if (allowExpr && Math.random() < grow * 0.16) {
+          const idx = Math.floor(Math.random() * lane.len);
+          if (lane.steps[idx] > 0) {
+            lane.pitchVals[idx] = contourPalette[Math.floor(Math.random() * contourPalette.length)];
+          }
+        }
+      });
+    }
+
+    const l0 = state.lanes[0];
+    if (!laneHasSteps(l0)) sendStepEvent(0, false, 0, 0, 0);
+    else {
+      const p0 = state.seqTick % l0.len;
+      const st0 = l0.steps[p0];
+      sendStepEvent(0, true, st0, 0, st0 > 0 ? l0.pitchVals[p0] : 0);
+    }
+
+    const l1 = state.lanes[1];
+    if (!laneHasSteps(l1)) sendStepEvent(1, false, 0, 0, 0);
+    else {
+      const p1 = state.seqTick % l1.len;
+      const st1 = l1.steps[p1];
+      sendStepEvent(1, true, st1, 0, st1 > 0 ? l1.pitchVals[p1] : 0);
+    }
+
+    const l2 = state.lanes[2];
+    if (!laneHasSteps(l2)) {
+      sendParam('seq_undertow_add', 0.0);
+      sendParam('seq_undertow_expr', 0.0);
+    } else {
+      const p2 = state.seqTick % l2.len;
+      const st2 = l2.steps[p2];
+      const expr2 = st2 > 0 ? clamp(l2.pitchVals[p2] || 0, -1, 1) : 0.0;
+      sendParam('seq_undertow_add', st2 === 0 ? 0.0 : clamp((st2 === 2 ? 0.86 : 0.58) + Math.max(0, expr2) * 0.16, 0, 1));
+      sendParam('seq_undertow_expr', expr2);
+    }
+
+    const l3 = state.lanes[3];
+    if (!laneHasSteps(l3)) {
+      sendParam('seq_filter_mod', 0.0);
+      sendParam('seq_filter_expr', 0.0);
+    } else {
+      const p3 = state.seqTick % l3.len;
+      const st3 = l3.steps[p3];
+      const expr3 = st3 > 0 ? clamp(l3.pitchVals[p3] || 0, -1, 1) : 0.0;
+      sendParam('seq_filter_mod', st3 === 0 ? 0.0 : (st3 === 2 ? 0.92 : 0.65));
+      sendParam('seq_filter_expr', expr3);
+    }
+
+    updateMatrixGridDOM();
+  }
+
+  /* ===========================================================================
+     06. COLLAPSIBLE GEOMETRIC AMBER WEATHERING TANK (HORIZON + 2X REZ)
+     =========================================================================== */
+  let horizonOpen = true;
+  let horizon2x = false;
+  const horizonTrayEl = document.getElementById('horizon-tray');
+  const horizonToggleBtn = document.getElementById('btn-horizon-toggle');
+  const horizon2xBtn = document.getElementById('btn-horizon-2x');
+  const tankCanvas = document.getElementById('tank-canvas');
+  const tankCtx = tankCanvas ? tankCanvas.getContext('2d', { alpha: false }) : null;
+
+  let TANK_COLS = 112;
+  let TANK_ROWS = 12;
+  let tankType   = new Uint8Array(TANK_COLS * TANK_ROWS);
+  let tankHealth = new Uint8Array(TANK_COLS * TANK_ROWS);
+  let tankOwner  = new Uint8Array(TANK_COLS * TANK_ROWS);
+  let tankColor  = new Uint8Array(TANK_COLS * TANK_ROWS);
+  let tankGlyph  = new Array(TANK_COLS * TANK_ROWS).fill(' ');
+  const TANK_PAL = ['#a67a3c', '#4e8f60', '#487e9e', '#c45858', '#e6e3da'];
+  let WIND_STREAKS = [];
+
+  function initTankGrid(highRes) {
+    TANK_COLS = highRes ? 168 : 112;
+    TANK_ROWS = highRes ? 16 : 12;
+    tankType   = new Uint8Array(TANK_COLS * TANK_ROWS);
+    tankHealth = new Uint8Array(TANK_COLS * TANK_ROWS);
+    tankOwner  = new Uint8Array(TANK_COLS * TANK_ROWS);
+    tankColor  = new Uint8Array(TANK_COLS * TANK_ROWS);
+    tankGlyph  = new Array(TANK_COLS * TANK_ROWS).fill(' ');
+    WIND_STREAKS = [];
+    const count = highRes ? 28 : 18;
+    for (let i = 0; i < count; i++) {
+      WIND_STREAKS.push({
+        x: Math.random() * TANK_COLS,
+        y: Math.floor(Math.random() * (TANK_ROWS - 1)),
+        speed: 0.4 + Math.random() * 0.9
+      });
+    }
+    if (state.amber1) buildAmberStructure(1);
+    if (state.amber2) buildAmberStructure(2);
+  }
+
+  function buildAmberStructure(ownerId) {
+    for (let i = 0; i < tankType.length; i++) {
+      if (tankOwner[i] === ownerId && tankType[i] === 1) tankType[i] = 2;
+    }
+    const scaleX = TANK_COLS / 112;
+    const scaleY = TANK_ROWS / 12;
+    if (ownerId === 1) {
+      const cx = Math.round(32 * scaleX);
+      const topR = Math.max(1, Math.round(2 * scaleY));
+      for (let r = topR; r < TANK_ROWS - 1; r++) {
+        const normR = r / scaleY;
+        const halfW = Math.round(((normR < 4) ? 6 : (normR < 7 ? 9 : 12)) * scaleX);
+        const isDoor = (normR >= 6 && r < TANK_ROWS - 1);
+        const doorW = Math.round(3 * scaleX);
+        for (let c = Math.max(1, cx - halfW); c <= Math.min(TANK_COLS - 2, cx + halfW); c++) {
+          const dx = Math.abs(c - cx);
+          if (isDoor && dx <= doorW) continue;
+          const idx = r * TANK_COLS + c;
+          tankType[idx] = 1;
+          tankHealth[idx] = 3;
+          tankOwner[idx] = 1;
+          tankColor[idx] = (dx === halfW || r === topR) ? 4 : 0;
+          if (r === topR && c === cx - halfW) tankGlyph[idx] = '┌';
+          else if (r === topR && c === cx + halfW) tankGlyph[idx] = '┐';
+          else if (r === topR) tankGlyph[idx] = '─';
+          else if (dx === halfW) tankGlyph[idx] = '│';
+          else if (isDoor && dx === doorW + 1) tankGlyph[idx] = '│';
+          else if (r === Math.round(5 * scaleY) && dx <= doorW + 1) tankGlyph[idx] = '─';
+          else if (r === Math.round(4 * scaleY) && dx === 0) tankGlyph[idx] = '◈';
+          else tankGlyph[idx] = ((c + r) % 2 === 0) ? '▓' : '┼';
+        }
+      }
+    } else {
+      const cx = Math.round(79 * scaleX);
+      const topR = Math.max(1, Math.round(1 * scaleY));
+      for (let r = topR; r < TANK_ROWS - 1; r++) {
+        const normR = r / scaleY;
+        const halfW = Math.round(((r === topR) ? 3 : (normR < 4 ? 7 : (normR < 7 ? 11 : 14))) * scaleX);
+        const inArch = (normR >= 5 && Math.abs(normR - 7) <= 3);
+        for (let c = Math.max(1, cx - halfW); c <= Math.min(TANK_COLS - 2, cx + halfW); c++) {
+          const dx = Math.abs(c - cx);
+          if (inArch && dx >= Math.round(3 * scaleX) && dx <= Math.round(6 * scaleX) && normR >= 6) continue;
+          const idx = r * TANK_COLS + c;
+          tankType[idx] = 1;
+          tankHealth[idx] = 3;
+          tankOwner[idx] = 2;
+          tankColor[idx] = (dx === halfW || r === topR) ? 4 : ((dx <= Math.round(2 * scaleX)) ? 2 : 0);
+          if (r === topR && dx === 0) tankGlyph[idx] = '◈';
+          else if (r === topR) tankGlyph[idx] = '─';
+          else if (dx === halfW) tankGlyph[idx] = '│';
+          else if (r === Math.round(4 * scaleY)) tankGlyph[idx] = '═';
+          else if (dx === 0) tankGlyph[idx] = '╬';
+          else tankGlyph[idx] = ((c + r) % 3 === 0) ? '▓' : '∶';
+        }
+      }
+    }
+  }
+
+  function shatterAmberStructure(ownerId) {
+    for (let i = 0; i < tankType.length; i++) {
+      if (tankOwner[i] === ownerId && tankType[i] === 1) {
+        tankType[i] = 2;
+        tankHealth[i] = 1;
+        tankGlyph[i] = '▒';
+      }
+    }
+  }
+
+  initTankGrid(false);
+
+  function applyHorizonUiState() {
+    if (horizonTrayEl) horizonTrayEl.classList.toggle('collapsed', !horizonOpen);
+    if (horizonToggleBtn) horizonToggleBtn.classList.toggle('active', horizonOpen);
+    if (horizon2xBtn) {
+      horizon2xBtn.classList.toggle('active', horizon2x);
+      horizon2xBtn.classList.toggle('dimmed', !horizonOpen);
+    }
+  }
+
+  let tankPhysicsAccum = 0;
+  function stepWeatheringTank(audioRms, dtSec) {
+    const patina   = state.params.rhizome;
+    const thicket  = state.params.thicket;
+    const tide     = state.params.tide;
+    const sway     = state.params.sway;
+    const entropy  = state.params.entropy;
+    const undertow = state.params.undertow;
+
+    const windDir = (undertow > 0.5) ? -1 : 1;
+    const windForce = clamp(0.18 + tide * 0.65 + sway * 0.55 + entropy * 0.45 + audioRms * 0.75, 0.18, 1.6);
+    const erosionRate = clamp(0.015 + patina * 0.12 + thicket * 0.08 + entropy * 0.18 + audioRms * 0.15, 0.015, 0.45);
+
+    for (let i = 0; i < WIND_STREAKS.length; i++) {
+      const ws = WIND_STREAKS[i];
+      ws.x += windDir * ws.speed * (0.4 + windForce * 1.4) * dtSec * 22;
+      if (ws.x >= TANK_COLS) { ws.x = 0; ws.y = Math.floor(Math.random() * (TANK_ROWS - 1)); }
+      if (ws.x < 0) { ws.x = TANK_COLS - 1; ws.y = Math.floor(Math.random() * (TANK_ROWS - 1)); }
+    }
+
+    tankPhysicsAccum += dtSec;
+    if (tankPhysicsAccum < 0.055) return;
+    tankPhysicsAccum = 0;
+
+    for (let r = 0; r < TANK_ROWS - 1; r++) {
+      for (let c = 1; c < TANK_COLS - 1; c++) {
+        const idx = r * TANK_COLS + c;
+        if (tankType[idx] !== 1) continue;
+        const windwardIdx = r * TANK_COLS + (c - windDir);
+        const topIdx = r > 0 ? (r - 1) * TANK_COLS + c : -1;
+        const botIdx = (r + 1) * TANK_COLS + c;
+        const exposed = (tankType[windwardIdx] === 0) ||
+                        (topIdx >= 0 && tankType[topIdx] === 0) ||
+                        (tankType[botIdx] === 0);
+        if (exposed && Math.random() < erosionRate) {
+          tankHealth[idx]--;
+          if (tankHealth[idx] === 2) {
+            tankGlyph[idx] = '▒';
+            if (patina > 0.25 && Math.random() < 0.45) tankColor[idx] = 1;
+          } else if (tankHealth[idx] === 1) {
+            tankGlyph[idx] = '∶';
+            if (entropy > 0.25 && Math.random() < 0.40) tankColor[idx] = 3;
+          } else {
+            tankType[idx] = 2;
+            tankGlyph[idx] = '·';
+          }
+        }
+      }
+    }
+
+    for (let r = TANK_ROWS - 1; r >= 0; r--) {
+      const scanLeftToRight = (windDir < 0);
+      for (let step = 0; step < TANK_COLS; step++) {
+        const c = scanLeftToRight ? step : (TANK_COLS - 1 - step);
+        const idx = r * TANK_COLS + c;
+        if (tankType[idx] !== 2) continue;
+        const onFloor = (r === TANK_ROWS - 1);
+        if (!onFloor) {
+          const belowIdx = (r + 1) * TANK_COLS + c;
+          const driftC = c + (Math.random() < windForce * 0.55 ? windDir : 0);
+          if (driftC < 0 || driftC >= TANK_COLS) { tankType[idx] = 0; continue; }
+          const targetIdx = (r + 1) * TANK_COLS + driftC;
+          if (tankType[targetIdx] === 0) {
+            tankType[targetIdx] = 2;
+            tankColor[targetIdx] = tankColor[idx];
+            tankGlyph[targetIdx] = Math.random() < 0.3 ? '∶' : '·';
+            tankType[idx] = 0;
+          } else if (tankType[belowIdx] === 0) {
+            tankType[belowIdx] = 2;
+            tankColor[belowIdx] = tankColor[idx];
+            tankGlyph[belowIdx] = '·';
+            tankType[idx] = 0;
+          } else {
+            const sideC = c + windDir;
+            if (sideC >= 0 && sideC < TANK_COLS && tankType[r * TANK_COLS + sideC] === 0) {
+              tankType[r * TANK_COLS + sideC] = 2;
+              tankColor[r * TANK_COLS + sideC] = tankColor[idx];
+              tankGlyph[r * TANK_COLS + sideC] = '·';
+              tankType[idx] = 0;
+            }
+          }
+        } else if (Math.random() < windForce * 0.48) {
+          const nc = c + windDir;
+          const lift = (Math.random() < windForce * 0.14 && r > 1) ? -1 : 0;
+          if (nc < 0 || nc >= TANK_COLS) {
+            tankType[idx] = 0;
+          } else {
+            const targetIdx = (r + lift) * TANK_COLS + nc;
+            if (tankType[targetIdx] === 0) {
+              tankType[targetIdx] = 2;
+              tankColor[targetIdx] = tankColor[idx];
+              tankGlyph[targetIdx] = lift < 0 ? '·' : '≈';
+              tankType[idx] = 0;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function renderTank() {
+    if (!horizonOpen || !tankCanvas || !tankCtx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cssW = tankCanvas.clientWidth || 900;
+    const cssH = tankCanvas.clientHeight || 84;
+    const tw = Math.max(1, Math.round(cssW * dpr));
+    const th = Math.max(1, Math.round(cssH * dpr));
+    if (tankCanvas.width !== tw || tankCanvas.height !== th) {
+      tankCanvas.width = tw;
+      tankCanvas.height = th;
+    }
+
+    tankCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    tankCtx.fillStyle = '#030403';
+    tankCtx.fillRect(0, 0, cssW, cssH);
+
+    const cellW = cssW / TANK_COLS;
+    const cellH = cssH / TANK_ROWS;
+    const fontPx = Math.max(horizon2x ? 5.8 : 7.5, Math.min(cellW, cellH) * 0.96);
+
+    tankCtx.font = `bold ${fontPx.toFixed(1)}px "Courier New", Menlo, monospace`;
+    tankCtx.textAlign = 'center';
+    tankCtx.textBaseline = 'middle';
+
+    tankCtx.fillStyle = '#18221d';
+    const floorY = (TANK_ROWS - 1) * cellH + cellH * 0.52;
+    for (let c = 0; c < TANK_COLS; c += 2) {
+      if (tankType[(TANK_ROWS - 1) * TANK_COLS + c] === 0) {
+        tankCtx.fillText('·', c * cellW + cellW * 0.5, floorY);
+      }
+    }
+
+    tankCtx.fillStyle = '#2c3d34';
+    const streakChar = (state.params.tide > 0.35 || state.params.sway > 0.35) ? '─' : '·';
+    for (let i = 0; i < WIND_STREAKS.length; i++) {
+      const ws = WIND_STREAKS[i];
+      const sc = Math.floor(ws.x);
+      if (sc >= 0 && sc < TANK_COLS && tankType[ws.y * TANK_COLS + sc] === 0) {
+        tankCtx.fillText(streakChar, sc * cellW + cellW * 0.5, ws.y * cellH + cellH * 0.52);
+      }
+    }
+
+    if (state.seqRunning) {
+      const selLane = state.lanes[state.selectedLaneIdx];
+      const stepInPage = (state.seqTick % selLane.len) % 16;
+      const headCol = Math.floor(((stepInPage + 0.5) / 16) * TANK_COLS);
+      tankCtx.fillStyle = '#c45858';
+      tankCtx.fillText('↓', headCol * cellW + cellW * 0.5, cellH * 0.52);
+    }
+
+    for (let r = 0; r < TANK_ROWS; r++) {
+      const py = r * cellH + cellH * 0.52;
+      for (let c = 0; c < TANK_COLS; c++) {
+        const idx = r * TANK_COLS + c;
+        if (tankType[idx] === 0) continue;
+        tankCtx.fillStyle = TANK_PAL[tankColor[idx] % 5];
+        tankCtx.fillText(tankGlyph[idx], c * cellW + cellW * 0.5, py);
+      }
+    }
+  }
+
+
+  /* ===========================================================================
+     07. PIXEL-SNAPPED OLED SCOPE & MAIN 60FPS LOOP
+     =========================================================================== */
+  const scopeCanvas = document.getElementById('scope');
+  const scopeCtx = scopeCanvas.getContext('2d');
+  let seismoHistory = new Array(scopeCanvas.width).fill(0);
+
+  scopeCanvas.addEventListener('click', () => {
+    state.scopeMode = 1 - state.scopeMode;
+    showToast(state.scopeMode === 0 ? 'OLED // WAVEFORM' : 'OLED // SEISMOGRAPH');
+  });
+
+  function renderScopeAndAmberBars(dtSec) {
+    const w = scopeCanvas.width;
+    const h = scopeCanvas.height;
+    scopeCtx.fillStyle = '#030403';
+    scopeCtx.fillRect(0, 0, w, h);
+
+    const midY = Math.floor(h * 0.5);
+    scopeCtx.fillStyle = '#18221d';
+    for (let x = 2; x < w - 2; x += 4) scopeCtx.fillRect(x, midY, 1, 1);
+
+    let rms = 0;
+    if (analyzer && state.isPlaying && scopeData) {
+      analyzer.getByteTimeDomainData(scopeData);
+      if (state.scopeMode === 0) {
+        scopeCtx.fillStyle = '#4e8f60';
+        for (let x = 1; x < w - 1; x += 2) {
+          const sIdx = Math.min(scopeData.length - 1, Math.floor((x / w) * scopeData.length));
+          const v = scopeData[sIdx] / 128.0;
+          const y = clamp(Math.floor((v * h) * 0.5), 1, h - 3);
+          scopeCtx.fillRect(x, y, 2, 2);
+          rms += Math.abs(v - 1.0);
+        }
+        rms /= (w * 0.5);
+      } else {
+        let peak = 0;
+        for (let i = 0; i < scopeData.length; i++) {
+          const v = Math.abs(scopeData[i] - 128) / 128.0;
+          if (v > peak) peak = v;
+        }
+        rms = peak;
+        seismoHistory.shift();
+        seismoHistory.push(peak);
+        scopeCtx.fillStyle = '#c45858';
+        for (let x = 1; x < w - 1; x += 2) {
+          const bh = Math.floor(seismoHistory[x] * (h - 2));
+          for (let py = h - 2; py >= h - 2 - bh; py -= 2) scopeCtx.fillRect(x, py, 1, 1);
+        }
+      }
+    }
+
+    const bar1El = document.getElementById('amb1-bar');
+    const bar2El = document.getElementById('amb2-bar');
+    if (state.amber1) {
+      state.amber1Phase = (state.amber1Phase + dtSec / 3.0) % 1.0;
+      const n = Math.floor(state.amber1Phase * 6) + 1;
+      bar1El.textContent = `[${'▓'.repeat(n)}${'░'.repeat(6 - n)}]`;
+    } else {
+      bar1El.textContent = '[░░░░░░]';
+    }
+    if (state.amber2) {
+      state.amber2Phase = (state.amber2Phase + dtSec / 4.0) % 1.0;
+      const n = Math.floor(state.amber2Phase * 6) + 1;
+      bar2El.textContent = `[${'▓'.repeat(n)}${'░'.repeat(6 - n)}]`;
+    } else {
+      bar2El.textContent = '[░░░░░░]';
+    }
+    const glowBarEl = document.getElementById('glow-bar');
+    if (glowBarEl) {
+      if (!state.amber1 || !state.amber2) {
+        glowBarEl.textContent = '[······]';
+      } else if (state.glow) {
+        state.glowPhase = (state.glowPhase + dtSec * 0.45) % 1.0;
+        const pos = Math.floor((0.5 + 0.5 * Math.sin(state.glowPhase * Math.PI * 2.0)) * 5.99);
+        let s = '';
+        for (let i = 0; i < 6; i++) s += Math.abs(i - pos) === 0 ? '▓' : (Math.abs(i - pos) === 1 ? '▒' : '░');
+        glowBarEl.textContent = '[' + s + ']';
+      } else {
+        glowBarEl.textContent = '[░░░░░░]';
+      }
+    }
+    return rms;
+  }
+
+  let lastMs = performance.now();
+  function animate(nowMs) {
+    const dtSec = clamp((nowMs - lastMs) * 0.001, 0.001, 0.05);
+    lastMs = nowMs;
+
+    if (state.seqRunning) {
+      const bpm = paceToBpm(state.miniParams.pace);
+      const swingBias = (state.seqTick % 2 === 1) ? (1.0 + state.miniParams.drag * 0.35) : (1.0 - state.miniParams.drag * 0.25);
+      const stepDur = ((60.0 / bpm) * 0.25) * swingBias;
+      state.seqAccumSec += dtSec;
+      while (state.seqAccumSec >= stepDur) {
+        state.seqAccumSec -= stepDur;
+        advanceSequencerStep();
+      }
+    }
+
+    const rms = renderScopeAndAmberBars(dtSec);
+    stepWeatheringTank(rms, dtSec);
+
+    renderTank();
+
+    requestAnimationFrame(animate);
+  }
+
+  /* ===========================================================================
+     08. EVENT LISTENERS, WAV EXPORT & INITIALIZATION
+     =========================================================================== */
+  function resizeCanvases() {
+    renderTank();
+  }
+
+  function exportWAV() {
+    const interleaved = new Float32Array(recLength * 2);
+    let offset = 0;
+    for (let i = 0; i < recBuffersL.length; i++) {
+      const bL = recBuffersL[i];
+      const bR = recBuffersR[i];
+      for (let j = 0; j < bL.length; j++) {
+        interleaved[offset++] = bL[j];
+        interleaved[offset++] = bR[j];
+      }
+    }
+    const buffer = new ArrayBuffer(44 + interleaved.length * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + interleaved.length * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 2, true);
+    view.setUint32(24, audioCtx.sampleRate, true);
+    view.setUint32(28, audioCtx.sampleRate * 4, true);
+    view.setUint16(32, 4, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, interleaved.length * 2, true);
+
+    let o = 44;
+    for (let i = 0; i < interleaved.length; i++, o += 2) {
+      const s = clamp(interleaved[i], -1, 1);
+      view.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+
+    const blob = new Blob([view], { type: 'audio/wav' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ASPERITAS_${state.presetKeys[state.presetIdx].replace(/\s+/g, '_')}.wav`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast('STEREO WAV EXPORTED');
+  }
+
+  function refreshPresetCycler() {
+    state.presetKeys = ['init', ...Object.keys(state.presets)];
+    state.presetIdx = clamp(state.presetIdx, 0, state.presetKeys.length - 1);
+    const key = state.presetKeys[state.presetIdx];
+    document.getElementById('preset-label').textContent = key === 'init' ? 'INITIALIZED' : key;
+  }
+
+  function applyPresetByKey(key) {
+    if (key === 'init') {
+      document.querySelectorAll('.knob-svg').forEach(k => setKnobValue(k, parseFloat(k.dataset.default)));
+      return;
+    }
+    const pObj = state.presets[key];
+    if (!pObj) return;
+    Object.keys(pObj).forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.classList.contains('knob-svg')) setKnobValue(el, pObj[id]);
+    });
+  }
+
+  function renderAbBar(mix) {
+    const cells = 8;
+    const pos = clamp(Math.round(mix * (cells - 1)), 0, cells - 1);
+    let str = '';
+    for (let i = 0; i < cells; i++) str += (i === pos) ? '■' : '░';
+    document.getElementById('ab-scrub').textContent = `[${str}]`;
+  }
+
+  function syncGlowButtonUI() {
+    const btnGlow = document.getElementById('btn-glow');
+    const canGlow = state.amber1 && state.amber2;
+    if (!canGlow && state.glow) {
+      state.glow = false;
+      sendParam('glow', 0.0);
+    }
+    if (btnGlow) {
+      btnGlow.disabled = !canGlow;
+      btnGlow.classList.toggle('locked', !canGlow);
+      btnGlow.classList.toggle('active', canGlow && state.glow);
+    }
+  }
+
+  function toggleGlow() {
+    if (!state.amber1 || !state.amber2) return;
+    state.glow = !state.glow;
+    syncGlowButtonUI();
+    sendParam('glow', state.glow ? 1.0 : 0.0);
+    showToast(`GLOW // SYMPATHETIC LAYER: ${state.glow ? 'ACTIVE' : 'OFF'}`);
+  }
+
+  function toggleAmber1() {
+    state.amber1 = !state.amber1;
+    document.getElementById('btn-amber1').classList.toggle('active', state.amber1);
+    sendParam('amber', state.amber1 ? 100 : 0);
+    if (state.amber1) buildAmberStructure(1);
+    else shatterAmberStructure(1);
+    syncGlowButtonUI();
+    showToast(`AMBER I // DREAM PAD: ${state.amber1 ? 'LATCHED' : 'RELEASED'}`);
+  }
+
+  function toggleAmber2() {
+    state.amber2 = !state.amber2;
+    document.getElementById('btn-amber2').classList.toggle('active', state.amber2);
+    sendParam('amber2', state.amber2 ? 100 : 0);
+    if (state.amber2) buildAmberStructure(2);
+    else shatterAmberStructure(2);
+    syncGlowButtonUI();
+    showToast(`AMBER II // 4S LOOPER: ${state.amber2 ? (state.inputMon ? 'OVERDUB' : 'LOCKED') : 'CLEARED'}`);
+  }
+
+  function toggleInputMonitor() {
+    state.inputMon = !state.inputMon;
+    const btn = document.getElementById('btn-mon');
+    btn.classList.toggle('active-amber', state.inputMon);
+    sendParam('input_mon', state.inputMon ? 1.0 : 0.0);
+    showToast(state.inputMon ? 'INPUT MONITOR // LIVE FEED ACTIVE' : 'INPUT MONITOR // LIVE FEED BYPASSED');
+  }
+
+  function toggleSequencer() {
+    state.seqRunning = !state.seqRunning;
+    const btn = document.getElementById('btn-seq-toggle');
+    btn.textContent = state.seqRunning ? 'SEQ: ON' : 'SEQ: OFF';
+    btn.classList.toggle('active-green', state.seqRunning);
+    updateBpmAndPaceUI();
+    if (!state.seqRunning) {
+      resetSequencerWorkletOverrides();
+      updateMatrixGridDOM();
+    }
+    showToast(`SEQUENCER: ${state.seqRunning ? `RUNNING (${paceToBpm(state.miniParams.pace)} BPM)` : 'STOPPED'}`);
+  }
+
+  function wireUI() {
+    // Primary rotary knobs
+    document.querySelectorAll('.knob-svg').forEach(knob => {
+      const wrap = knob.closest('.knob-container');
+      setKnobValue(knob, parseFloat(knob.dataset.val));
+
+      let dragging = false, startY = 0, startVal = 0;
+      knob.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        dragging = true;
+        startY = e.clientY;
+        startVal = parseFloat(knob.dataset.val);
+        if (wrap) wrap.classList.add('dragging');
+        try { knob.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      knob.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const sens = e.shiftKey ? 0.0014 : 0.0052;
+        setKnobValue(knob, startVal + (startY - e.clientY) * sens);
+      });
+      const endDrag = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        if (wrap) wrap.classList.remove('dragging');
+        try { knob.releasePointerCapture(e.pointerId); } catch (_) {}
+      };
+      knob.addEventListener('pointerup', endDrag);
+      knob.addEventListener('pointercancel', endDrag);
+      knob.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        setKnobValue(knob, parseFloat(knob.dataset.default));
+        showToast(`${knob.id.toUpperCase()} RESET`);
+      });
+    });
+
+    // Mini Matrix Knobs (PACE, SUS, GROW, DRAG)
+    const miniIds = ['pace', 'sus', 'loft', 'grow', 'drag'];
+    miniIds.forEach(mId => {
+      const el = document.getElementById(`mk-${mId}`);
+      const ind = el.querySelector('.mk-ind');
+      const updateMini = (v) => {
+        v = clamp(v, 0, 1);
+        state.miniParams[mId] = v;
+        el.dataset.val = v.toFixed(3);
+        const ang = -135 + v * 270;
+        ind.setAttribute('transform', `rotate(${ang.toFixed(1)}, 13, 13)`);
+        if (mId === 'pace') updateBpmAndPaceUI();
+        if (mId === 'sus' || mId === 'loft') syncTempoAndSlewToWorklet();
+      };
+      updateMini(parseFloat(el.dataset.val));
+
+      let dragM = false, sY = 0, sV = 0;
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        dragM = true; sY = e.clientY; sV = state.miniParams[mId];
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (!dragM) return;
+        updateMini(sV + (sY - e.clientY) * 0.006);
+      });
+      const endM = (e) => {
+        if (!dragM) return;
+        dragM = false;
+        const valMsg = mId === 'pace' ? `${paceToBpm(state.miniParams.pace)} BPM` : state.miniParams[mId].toFixed(2);
+        showToast(`${mId.toUpperCase()}: ${valMsg}`);
+        try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+      };
+      el.addEventListener('pointerup', endM);
+      el.addEventListener('pointercancel', endM);
+    });
+
+    // Matrix Header Controls
+    for (let i = 0; i < 4; i++) {
+      document.getElementById(`m-lane-${i}`).addEventListener('click', () => {
+        state.selectedLaneIdx = i;
+        syncMatrixHeaderUI();
+        updateMatrixGridDOM();
+      });
+    }
+
+    document.getElementById('btn-seq-toggle').addEventListener('click', toggleSequencer);
+
+    
+
+    document.getElementById('btn-seq-hold').addEventListener('click', () => {
+      state.holdEditMode = !state.holdEditMode;
+      if (state.holdEditMode) state.modEditMode = false;
+      syncMatrixHeaderUI();
+      showToast(state.holdEditMode ? 'EDIT MODE // HELD GATES (=)' : 'EDIT MODE // SINGLE STEP');
+    });
+
+    const lenBtn = document.getElementById('btn-seq-len');
+    let dragHdrLen = false, hdrStartX = 0, hdrStartLen = 16;
+    lenBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      dragHdrLen = true;
+      hdrStartX = e.clientX;
+      hdrStartLen = state.lanes[state.selectedLaneIdx].len;
+      try { lenBtn.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    lenBtn.addEventListener('pointermove', (e) => {
+      if (!dragHdrLen) return;
+      const lane = state.lanes[state.selectedLaneIdx];
+      const next = clamp(hdrStartLen + Math.round((e.clientX - hdrStartX) / 5), 1, 64);
+      if (next !== lane.len) {
+        lane.len = next;
+        syncMatrixHeaderUI();
+        updateMatrixGridDOM();
+      }
+    });
+    const endHdrLen = (e) => {
+      if (!dragHdrLen) return;
+      dragHdrLen = false;
+      try { lenBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+    };
+    lenBtn.addEventListener('pointerup', endHdrLen);
+    lenBtn.addEventListener('pointercancel', endHdrLen);
+
+    document.getElementById('btn-seq-page').addEventListener('click', () => {
+      const lane = state.lanes[state.selectedLaneIdx];
+      const maxPages = Math.max(1, Math.ceil(lane.len / 16));
+      state.pageIdx = (state.pageIdx + 1) % maxPages;
+      syncMatrixHeaderUI();
+      updateMatrixGridDOM();
+    });
+
+    document.getElementById('btn-seq-clr').addEventListener('click', () => {
+      const lane = state.lanes[state.selectedLaneIdx];
+      lane.steps.fill(0);
+      lane.modFlags.fill(0);
+      lane.modVals.fill(0);
+      lane.pitchVals.fill(0);
+      if (state.selectedLaneIdx === 0) sendStepEvent(0, false, 0, 0, 0);
+      else if (state.selectedLaneIdx === 1) sendStepEvent(1, false, 0, 0, 0);
+      else if (state.selectedLaneIdx === 2) { sendParam('seq_undertow_add', 0.0); sendParam('seq_undertow_expr', 0.0); }
+      else if (state.selectedLaneIdx === 3) { sendParam('seq_filter_mod', 0.0); sendParam('seq_filter_expr', 0.0); }
+      updateMatrixGridDOM();
+      showToast(`${lane.label} CLEARED (PURE CLOUD)`);
+    });
+
+    // BPM vertical drag directly drives logarithmic PACE
+    let draggingBpm = false, bpmStartY = 0, bpmStartVal = 60;
+    bpmEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      draggingBpm = true;
+      bpmStartY = e.clientY;
+      bpmStartVal = paceToBpm(state.miniParams.pace);
+      try { bpmEl.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    bpmEl.addEventListener('pointermove', (e) => {
+      if (!draggingBpm) return;
+      const nextBpm = clamp(Math.round(bpmStartVal + (bpmStartY - e.clientY) * 0.4), 20, 180);
+      state.miniParams.pace = bpmToPace(nextBpm);
+      updateBpmAndPaceUI();
+    });
+    const endBpmDrag = (e) => {
+      if (!draggingBpm) return;
+      draggingBpm = false;
+      try { bpmEl.releasePointerCapture(e.pointerId); } catch (_) {}
+    };
+    bpmEl.addEventListener('pointerup', endBpmDrag);
+    bpmEl.addEventListener('pointercancel', endBpmDrag);
+
+    // Core buttons
+    document.getElementById('btn-activate').addEventListener('click', async (e) => {
+      if (!audioCtx || audioCtx.state === 'suspended') {
+        await initAudio();
+      } else {
+        await audioCtx.suspend();
+        state.isPlaying = false;
+        e.target.classList.remove('active');
+        showToast('AUDIO ENGINE SUSPENDED');
+      }
+    });
+
+    document.getElementById('btn-mic').addEventListener('click', engageMic);
+    document.getElementById('btn-file').addEventListener('click', () => document.getElementById('file-upload').click());
+    document.getElementById('file-upload').addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) ingestAudioFile(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-mon').addEventListener('click', toggleInputMonitor);
+
+    document.getElementById('btn-mic-prev').addEventListener('click', () => {
+      state.micIdx = (state.micIdx - 1 + state.micDevices.length) % state.micDevices.length;
+      syncMicCyclerUI();
+      if (micStream) engageMic();
+    });
+    document.getElementById('btn-mic-next').addEventListener('click', () => {
+      state.micIdx = (state.micIdx + 1) % state.micDevices.length;
+      syncMicCyclerUI();
+      if (micStream) engageMic();
+    });
+    document.getElementById('mic-device-label').addEventListener('click', () => {
+      state.micIdx = (state.micIdx + 1) % state.micDevices.length;
+      syncMicCyclerUI();
+      if (micStream) engageMic();
+    });
+
+    document.getElementById('btn-rec').addEventListener('click', (e) => {
+      if (!audioCtx) return;
+      if (!state.isRecording) {
+        state.isRecording = true;
+        recBuffersL = []; recBuffersR = []; recLength = 0;
+        e.target.classList.add('active-red');
+        showToast('RECORDING STEREO WAV...');
+      } else {
+        state.isRecording = false;
+        e.target.classList.remove('active-red');
+        exportWAV();
+      }
+    });
+
+    document.getElementById('btn-amber1').addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); toggleAmber1(); });
+    document.getElementById('btn-amber2').addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); toggleAmber2(); });
+    const glowBtnEl = document.getElementById('btn-glow');
+    if (glowBtnEl) glowBtnEl.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); toggleGlow(); });
+    syncGlowButtonUI();
+
+    
+function generateMusicalScatter() {
+    // 8 bold, unmistakable weathering archetypes — never repeats back-to-back, never timid, never muddy runaway
+    const archetypes = [
+        { name: 'GLASS CATHEDRAL', r: { sublimate: [0.10, 0.55], undertow: [0.00, 0.25], rhizome: [0.00, 0.22], thicket: [0.00, 0.16], tide: [0.08, 0.48], alembic: [0.78, 0.98], transmute: [0.28, 0.72], sway: [0.25, 0.65], distill: [0.15, 0.55], ouroboros: [0.30, 0.72], entropy: [0.08, 0.35], veil: [0.65, 0.92] } },
+        { name: 'OXIDE STORM',     r: { sublimate: [0.00, 0.30], undertow: [0.05, 0.45], rhizome: [0.68, 0.98], thicket: [0.12, 0.48], tide: [0.15, 0.65], alembic: [0.48, 0.86], transmute: [0.35, 0.85], sway: [0.55, 0.95], distill: [0.50, 0.88], ouroboros: [0.45, 0.82], entropy: [0.65, 0.98], veil: [0.62, 0.90] } },
+        { name: 'ABYSSAL BLOOM',   r: { sublimate: [0.35, 0.85], undertow: [0.05, 0.50], rhizome: [0.22, 0.68], thicket: [0.08, 0.38], tide: [0.12, 0.58], alembic: [0.72, 0.96], transmute: [0.72, 1.00], sway: [0.20, 0.62], distill: [0.25, 0.68], ouroboros: [0.55, 0.92], entropy: [0.18, 0.58], veil: [0.70, 0.95] } },
+        { name: 'REVERSE MIRAGE',  r: { sublimate: [0.45, 0.90], undertow: [0.75, 1.00], rhizome: [0.10, 0.52], thicket: [0.05, 0.32], tide: [0.55, 0.95], alembic: [0.60, 0.92], transmute: [0.38, 0.86], sway: [0.40, 0.85], distill: [0.20, 0.62], ouroboros: [0.28, 0.70], entropy: [0.25, 0.68], veil: [0.68, 0.94] } },
+        { name: 'TIDE BREAKER',    r: { sublimate: [0.05, 0.45], undertow: [0.15, 0.65], rhizome: [0.25, 0.72], thicket: [0.08, 0.42], tide: [0.75, 1.00], alembic: [0.42, 0.84], transmute: [0.50, 0.95], sway: [0.35, 0.82], distill: [0.65, 0.98], ouroboros: [0.30, 0.74], entropy: [0.40, 0.82], veil: [0.60, 0.90] } },
+        { name: 'GHOST REEL',      r: { sublimate: [0.10, 0.55], undertow: [0.45, 0.90], rhizome: [0.55, 0.92], thicket: [0.45, 0.82], tide: [0.25, 0.75], alembic: [0.55, 0.90], transmute: [0.25, 0.75], sway: [0.60, 0.98], distill: [0.30, 0.75], ouroboros: [0.35, 0.78], entropy: [0.75, 1.00], veil: [0.62, 0.92] } },
+        { name: 'SOLAR SWELL',     r: { sublimate: [0.68, 1.00], undertow: [0.10, 0.60], rhizome: [0.15, 0.55], thicket: [0.04, 0.28], tide: [0.20, 0.68], alembic: [0.75, 0.98], transmute: [0.55, 0.92], sway: [0.32, 0.78], distill: [0.35, 0.78], ouroboros: [0.60, 0.95], entropy: [0.20, 0.62], veil: [0.72, 0.96] } },
+        { name: 'PURE SILT',       r: { sublimate: [0.00, 0.22], undertow: [0.00, 0.45], rhizome: [0.40, 0.85], thicket: [0.10, 0.45], tide: [0.35, 0.80], alembic: [0.12, 0.42], transmute: [0.60, 0.98], sway: [0.18, 0.65], distill: [0.55, 0.95], ouroboros: [0.20, 0.60], entropy: [0.35, 0.80], veil: [0.48, 0.78] } }
+    ];
+    let idx = Math.floor(Math.random() * archetypes.length);
+    if (typeof window !== 'undefined' && window._lastScatterIdx === idx) {
+        idx = (idx + 1 + Math.floor(Math.random() * (archetypes.length - 1))) % archetypes.length;
+    }
+    if (typeof window !== 'undefined') window._lastScatterIdx = idx;
+    const arch = archetypes[idx];
+    const out = {};
+    for (const k in arch.r) {
+        const pair = arch.r[k];
+        out[k] = pair[0] + Math.random() * (pair[1] - pair[0]);
+    }
+    return { name: arch.name, values: out };
+}
+
+    document.getElementById('btn-scatter').addEventListener('click', () => {
+      const roll = generateMusicalScatter();
+      document.querySelectorAll('.knob-svg').forEach(k => {
+        const v = roll.values[k.id] !== undefined ? roll.values[k.id] : Math.random() * 0.6;
+        setKnobValue(k, v);
+      });
+      showToast('SCATTER // ' + roll.name);
+    });
+
+    document.getElementById('btn-drift').addEventListener('click', (e) => {
+      state.isDrifting = !state.isDrifting;
+      e.target.classList.toggle('active', state.isDrifting);
+      showToast(`DRIFT: ${state.isDrifting ? 'ON' : 'OFF'}`);
+    });
+
+    setInterval(() => {
+      if (!state.isDrifting || !state.isPlaying) return;
+      document.querySelectorAll('.knob-svg').forEach(k => {
+        const v = parseFloat(k.dataset.val) + (Math.random() - 0.5) * 0.004;
+        setKnobValue(k, v);
+      });
+    }, 60);
+
+    // A/B Morph Crossfader
+    document.getElementById('btn-a').addEventListener('click', (e) => {
+      state.stateA = {};
+      document.querySelectorAll('.knob-svg').forEach(k => { state.stateA[k.id] = parseFloat(k.dataset.val); });
+      state.abMix = 0;
+      renderAbBar(0);
+      e.target.classList.add('active');
+      document.getElementById('btn-b').classList.remove('active');
+      showToast('STATE A STORED');
+    });
+
+    document.getElementById('btn-b').addEventListener('click', (e) => {
+      state.stateB = {};
+      document.querySelectorAll('.knob-svg').forEach(k => { state.stateB[k.id] = parseFloat(k.dataset.val); });
+      state.abMix = 1;
+      renderAbBar(1);
+      e.target.classList.add('active');
+      document.getElementById('btn-a').classList.remove('active');
+      showToast('STATE B STORED');
+    });
+
+    const abScrub = document.getElementById('ab-scrub');
+    let dragAb = false;
+    const handleAbPointer = (clientX) => {
+      if (!state.stateA || !state.stateB) return;
+      const rect = abScrub.getBoundingClientRect();
+      const mix = clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+      state.abMix = mix;
+      renderAbBar(mix);
+      document.querySelectorAll('.knob-svg').forEach(k => {
+        setKnobValue(k, state.stateA[k.id] * (1 - mix) + state.stateB[k.id] * mix);
+      });
+    };
+    abScrub.addEventListener('pointerdown', (e) => { e.preventDefault(); dragAb = true; handleAbPointer(e.clientX); });
+    window.addEventListener('pointermove', (e) => { if (dragAb) handleAbPointer(e.clientX); });
+    window.addEventListener('pointerup', () => { dragAb = false; });
+
+    // Preset Cycler & Dump
+    const w1 = ['FOG', 'RUST', 'TIDE', 'ASH', 'SALT', 'STORM', 'MOSS', 'DUSK'];
+    const w2 = ['DRIFT', 'FROST', 'WELL', 'SILT', 'HAZE', 'VEIL', 'DECAY', 'MIST'];
+    document.getElementById('btn-dump').addEventListener('click', () => {
+      const name = `${w1[Math.floor(Math.random() * w1.length)]} ${w2[Math.floor(Math.random() * w2.length)]}`;
+      const snap = {};
+      document.querySelectorAll('.knob-svg').forEach(k => { snap[k.id] = parseFloat(k.dataset.val); });
+      state.presets[name] = snap;
+      localStorage.setItem('asperitas_presets_v2', JSON.stringify(state.presets));
+      refreshPresetCycler();
+      state.presetIdx = state.presetKeys.indexOf(name);
+      document.getElementById('preset-label').textContent = name;
+      showToast(`STORED // ${name}`);
+    });
+
+    const stepPreset = (delta) => {
+      state.presetIdx = (state.presetIdx + delta + state.presetKeys.length) % state.presetKeys.length;
+      const key = state.presetKeys[state.presetIdx];
+      document.getElementById('preset-label').textContent = key === 'init' ? 'INITIALIZED' : key;
+      applyPresetByKey(key);
+      showToast(`PRESET // ${key === 'init' ? 'INITIALIZED' : key}`);
+    };
+    document.getElementById('btn-preset-prev').addEventListener('click', () => stepPreset(-1));
+    document.getElementById('btn-preset-next').addEventListener('click', () => stepPreset(1));
+    document.getElementById('preset-label').addEventListener('click', () => stepPreset(1));
+
+    if (horizonToggleBtn) {
+      horizonToggleBtn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        horizonOpen = !horizonOpen;
+        applyHorizonUiState();
+      });
+    }
+    if (horizon2xBtn) {
+      horizon2xBtn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        horizon2x = !horizon2x;
+        applyHorizonUiState();
+        initTankGrid(horizon2x);
+      });
+    }
+    applyHorizonUiState();
+
+    // Drag-and-drop audio anywhere
+    let dragCount = 0;
+    window.addEventListener('dragenter', (e) => { e.preventDefault(); dragCount++; document.getElementById('drop-overlay').classList.add('active'); });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('dragleave', (e) => { e.preventDefault(); if (--dragCount <= 0) { dragCount = 0; document.getElementById('drop-overlay').classList.remove('active'); } });
+    window.addEventListener('drop', (e) => {
+      e.preventDefault(); dragCount = 0; document.getElementById('drop-overlay').classList.remove('active');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) ingestAudioFile(e.dataTransfer.files[0]);
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === '1') toggleAmber1();
+      else if (k === '2') toggleAmber2();
+      else if (k === '3') toggleGlow();
+      else if (k === 's') document.getElementById('btn-scatter').click();
+      else if (e.code === 'Space') { e.preventDefault(); toggleSequencer(); }
+    });
+
+    window.addEventListener('resize', resizeCanvases);
+  }
+
+  window.onload = () => {
+    buildMatrixGridDOM();
+    refreshPresetCycler();
+    syncMatrixHeaderUI();
+    updateMatrixGridDOM();
+    updateBpmAndPaceUI();
+    wireUI();
+    resizeCanvases();
+    loadAudioDevices();
+    requestAnimationFrame(animate);
+  };
+})();
+</script>
+</body>
+</html>
