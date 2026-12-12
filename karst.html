@@ -1,0 +1,2922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>KARST v0.2.3-beta // TECTONIC RHYTHM ENGINE</title>
+<style>
+  
+  :root {
+    --bg: #050605;
+    --panel: rgba(9, 11, 10, 0.94);
+    --well: #040504;
+    --border-main: #5d786a;
+    --border-inner: #27342d;
+    --col-div: rgba(93, 120, 106, 0.28);
+
+    --c-green: #4e8f60;
+    --c-amber: #a67a3c;
+    --c-steel: #8c9690;
+    --c-lime: #9ca352;
+    --c-cyan: #487e9e;
+    --c-red: #c45858;
+    --c-red-dim: #9e4b4b;
+    --vellum: #e6e3da;
+    --text-main: #c7d1cc;
+    --text-dim: #6e8277;
+    --mono: 'Courier New', Menlo, Monaco, Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    border-radius: 0;
+  }
+
+  html, body, #chassis, .column, .oled-container, .knob-container, #seq-shelf,
+  button, .step-btn, .mute-btn, #ascii-bed, .ascii-scrub, .cycle-box {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  html, body {
+    background-color: var(--bg);
+    color: var(--text-main);
+    font-family: var(--mono);
+    margin: 0;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+
+  
+  #chassis {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--panel);
+    border: 1px solid var(--border-main);
+    outline: 1px solid var(--border-inner);
+    outline-offset: -5px;
+    padding: 10px 8px 9px 8px;
+    box-shadow: inset 0 0 44px rgba(0, 0, 0, 0.94), 0 16px 48px rgba(0, 0, 0, 0.92);
+    transform-origin: center center;
+    width: 980px;
+  }
+
+  #chassis::before,
+  #chassis::after {
+    position: absolute;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1;
+    color: var(--border-main);
+    pointer-events: none;
+  }
+  #chassis::before { content: '◈'; top: 2px; left: 3px; }
+  #chassis::after  { content: '◈'; top: 2px; right: 3px; }
+
+  .upper-deck {
+    display: grid;
+    grid-template-columns: 32px 1fr 32px;
+    width: 100%;
+  }
+
+  .vertical-text {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    text-align: center;
+    font-size: 9.5px;
+    font-weight: bold;
+    letter-spacing: 3.5px;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .panel-core {
+    display: grid;
+    grid-template-columns: 168px repeat(4, 1fr) 126px;
+    border-left: 1px solid var(--col-div);
+    border-right: 1px solid var(--col-div);
+    padding: 10px 0;
+    width: 100%;
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border-right: 1px solid var(--col-div);
+    padding: 0 7px;
+    position: relative;
+    min-width: 0;
+  }
+  .column:last-child {
+    border-right: none;
+  }
+
+  .col-header {
+    width: 100%;
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: 1.4px;
+    margin-bottom: 14px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid var(--border-inner);
+    text-transform: uppercase;
+    color: var(--text-dim);
+    height: 18px;
+    text-align: center;
+    transition: color 0.08s ease;
+    white-space: nowrap;
+  }
+  .col-header::before { content: '· '; color: var(--border-main); }
+  .col-header::after  { content: ' ·'; color: var(--border-main); }
+
+  
+  .oled-container {
+    width: 100%;
+    background: var(--well);
+    border: 1px solid var(--border-inner);
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 5px;
+    gap: 4px;
+    box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.85);
+  }
+
+  #scope {
+    width: 100%;
+    height: 38px;
+    background: #030403;
+    border: 1px solid var(--border-inner);
+    cursor: pointer;
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  .oled-row {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    gap: 3px;
+    align-items: center;
+  }
+
+  .oled-btn {
+    flex: 1;
+    background: #080a09;
+    border: 1px solid #35453c;
+    color: var(--text-main);
+    font-family: var(--mono);
+    font-size: 8px;
+    font-weight: bold;
+    letter-spacing: 0.4px;
+    padding: 3.5px 2px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: 0.1s;
+    text-align: center;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .oled-btn:hover {
+    background: #151c18;
+    border-color: var(--border-main);
+    color: var(--vellum);
+  }
+  .oled-btn.active {
+    background: var(--vellum);
+    color: #050605;
+    border-color: var(--vellum);
+  }
+  .oled-btn.active-red {
+    background: var(--c-red);
+    color: #050605;
+    border-color: var(--c-red);
+  }
+
+  .ab-row {
+    display: grid;
+    grid-template-columns: 20px 1fr 20px;
+    align-items: center;
+    width: 100%;
+    gap: 3px;
+  }
+  .ascii-scrub {
+    height: 18px;
+    background: var(--well);
+    border: 1px solid #35453c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 8px;
+    letter-spacing: 0.4px;
+    color: var(--vellum);
+    cursor: ew-resize;
+    touch-action: none;
+    overflow: hidden;
+  }
+
+  .cycle-box {
+    display: grid;
+    grid-template-columns: 16px 1fr 16px;
+    align-items: stretch;
+    width: 100%;
+    background: var(--well);
+    border: 1px solid #35453c;
+    height: 20px;
+  }
+  .cycle-step {
+    background: #080a09;
+    border: none;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 8.5px;
+    font-weight: bold;
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cycle-step:first-child { border-right: 1px solid var(--border-inner); }
+  .cycle-step:last-child  { border-left: 1px solid var(--border-inner); }
+  .cycle-step:hover {
+    background: #151c18;
+    color: var(--vellum);
+  }
+  .cycle-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 3px;
+    font-size: 7.5px;
+    font-weight: bold;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    letter-spacing: 0.3px;
+  }
+  .cycle-label:hover {
+    color: var(--vellum);
+  }
+
+  
+  .knob-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 14px;
+    width: 100%;
+  }
+  .knob-row {
+    display: flex;
+    justify-content: space-evenly;
+    width: 100%;
+    margin-bottom: 14px;
+  }
+  .knob-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+  .knob-label {
+    font-size: 7.8px;
+    font-weight: bold;
+    margin-bottom: 4px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .knob-svg {
+    width: 40px;
+    height: 40px;
+    cursor: ns-resize;
+    overflow: visible;
+    filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.75));
+    touch-action: none;
+  }
+  .knob-ticks {
+    stroke: #36453d;
+    stroke-width: 1.2px;
+  }
+  .knob-bg {
+    fill: #090c0a;
+    stroke-width: 1.8px;
+  }
+  .knob-cap {
+    fill: #111513;
+    stroke: #28332d;
+    stroke-width: 1px;
+  }
+  .knob-indicator {
+    stroke: var(--vellum);
+    stroke-width: 2px;
+    stroke-linecap: butt;
+  }
+  .knob-svg.plocked .knob-indicator {
+    stroke: var(--c-red);
+    stroke-width: 2.5px;
+  }
+  .knob-svg.mod-active .knob-indicator {
+    stroke: var(--c-amber);
+  }
+
+  .mute-btn {
+    width: 20px;
+    height: 20px;
+    background: #080a09;
+    border: 1px solid #35453c;
+    cursor: pointer;
+    margin-top: auto;
+    margin-bottom: 6px;
+    transition: 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    color: var(--text-dim);
+  }
+  .mute-btn::after {
+    content: '·';
+  }
+  .mute-btn:hover {
+    border-color: var(--border-main);
+    color: var(--vellum);
+  }
+  .mute-btn.active {
+    background: var(--vellum);
+    border-color: var(--vellum);
+    color: #050605;
+  }
+  .mute-btn.active::after {
+    content: '×';
+    font-weight: bold;
+  }
+
+  .col-c1 .knob-bg { stroke: var(--c-green); }   .col-c1 .knob-label { color: var(--c-green); }
+  .col-v1 .knob-bg { stroke: var(--c-amber); }   .col-v1 .knob-label { color: var(--c-amber); }
+  .col-v2 .knob-bg { stroke: var(--c-steel); }   .col-v2 .knob-label { color: var(--c-steel); }
+  .col-v3 .knob-bg { stroke: var(--c-lime); }    .col-v3 .knob-label { color: var(--c-lime); }
+  .col-v4 .knob-bg { stroke: var(--c-cyan); }    .col-v4 .knob-label { color: var(--c-cyan); }
+  .col-c6 .knob-bg { stroke: var(--c-red-dim); } .col-c6 .knob-label { color: var(--c-red-dim); }
+
+  
+  #seq-shelf {
+    border-top: 1px solid var(--col-div);
+    margin: 0;
+    padding: 8px 10px 6px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: rgba(4, 5, 4, 0.85);
+    width: 100%;
+  }
+
+  .seq-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  .seq-section {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .seq-title {
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: 1.6px;
+    color: var(--vellum);
+    margin-right: 4px;
+  }
+
+  .seq-btn {
+    background: #080a09;
+    border: 1px solid #35453c;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 8px;
+    font-weight: bold;
+    letter-spacing: 0.6px;
+    padding: 3.5px 7px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: 0.1s;
+  }
+  .seq-btn:hover {
+    background: #151c18;
+    border-color: var(--border-main);
+    color: var(--vellum);
+  }
+  .seq-btn.active {
+    background: var(--vellum);
+    color: #050605;
+    border-color: var(--vellum);
+  }
+
+  .seq-btn.v-sel[data-v="0"].active { background: var(--c-amber); border-color: var(--c-amber); color: #050605; }
+  .seq-btn.v-sel[data-v="1"].active { background: var(--c-steel); border-color: var(--c-steel); color: #050605; }
+  .seq-btn.v-sel[data-v="2"].active { background: var(--c-lime);  border-color: var(--c-lime);  color: #050605; }
+  .seq-btn.v-sel[data-v="3"].active { background: var(--c-cyan);  border-color: var(--c-cyan);  color: #050605; }
+
+  #btn-lock-mode.active {
+    background: var(--c-red);
+    border-color: var(--c-red);
+    color: #050605;
+  }
+  #btn-seq-trig.active {
+    background: var(--c-green);
+    border-color: var(--c-green);
+    color: #050605;
+  }
+
+  
+  .seq-steps {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 5px;
+    width: 100%;
+  }
+
+  .step-btn {
+    height: 36px;
+    background: var(--well);
+    border: 1px solid var(--border-inner);
+    position: relative;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3px 0;
+    transition: border-color 0.05s, background 0.05s;
+    touch-action: none;
+  }
+  .step-btn:nth-child(4n+1) {
+    border-left: 2px solid var(--border-main);
+  }
+  .step-btn:hover {
+    border-color: var(--border-main);
+  }
+
+  .step-num {
+    font-size: 8px;
+    font-weight: bold;
+    color: var(--text-dim);
+    letter-spacing: 0.4px;
+    line-height: 1;
+  }
+  .step-led {
+    width: 14px;
+    height: 3px;
+    background: #18221d;
+    transition: 0.05s;
+  }
+  .step-plock-ind {
+    width: 5px;
+    height: 5px;
+    background: transparent;
+  }
+
+  .step-btn.trig-on[data-vcolor="0"] .step-led { background: var(--c-amber); }
+  .step-btn.trig-on[data-vcolor="1"] .step-led { background: var(--c-steel); }
+  .step-btn.trig-on[data-vcolor="2"] .step-led { background: var(--c-lime); }
+  .step-btn.trig-on[data-vcolor="3"] .step-led { background: var(--c-cyan); }
+
+  .step-btn.trig-on {
+    background: #0d120f;
+    border-color: #35453c;
+  }
+  .step-btn.has-plock .step-plock-ind {
+    background: var(--c-red);
+  }
+  .step-btn.playhead {
+    border-color: var(--vellum) !important;
+    background: rgba(230, 227, 218, 0.14);
+  }
+  .step-btn.editing {
+    border: 1px solid var(--c-red) !important;
+    background: rgba(196, 88, 88, 0.22);
+  }
+  .step-btn.editing .step-num {
+    color: var(--c-red);
+  }
+
+  #ascii-bed-wrap {
+    width: 100%;
+    height: 54px;
+    background: var(--well);
+    border: 1px solid var(--border-inner);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  #ascii-bed {
+    font-family: var(--mono);
+    font-size: 9px;
+    line-height: 9px;
+    letter-spacing: 0px;
+    white-space: pre;
+    margin: 0;
+    background-image: linear-gradient(90deg, #4e8f60, #4e8f60);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+  }
+  .vertical-text {
+    flex-shrink: 0;
+  }
+  .col-header[id^="hdr-v"] {
+    cursor: pointer;
+  }
+  .col-header[id^="hdr-v"]:hover {
+    color: var(--vellum);
+  }
+  .seq-steps {
+    height: 36px;
+    min-height: 36px;
+  }
+  .step-btn, .step-led {
+    transition: none;
+  }
+  .step-btn.out-of-range {
+    opacity: 0.22;
+    border-style: dashed;
+  }
+  .step-btn.has-plock:not(.trig-on) {
+    border-color: rgba(214, 157, 73, 0.8);
+    background: #14110b;
+  }
+  .step-btn.editing {
+    border-color: #e0a64b !important;
+    box-shadow: inset 0 0 0 1px #e0a64b, 0 0 6px rgba(224, 166, 75, 0.45);
+    background: #211a10;
+  }
+  #btn-page {
+    cursor: ns-resize;
+    user-select: none;
+  }
+  #btn-page.decoupled {
+    border-color: var(--c-amber);
+    color: var(--c-amber);
+  }
+  #btn-clr-locks.flash {
+    background: var(--c-red);
+    border-color: var(--c-red);
+    color: #050605;
+  }
+  #horizon-section {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+  #horizon-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 18px;
+  }
+  .horizon-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .horizon-btn {
+    background: #080a09;
+    border: 1px solid #35453c;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 7.5px;
+    font-weight: bold;
+    letter-spacing: 0.6px;
+    padding: 2px 6px;
+    line-height: 12px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: 0.1s;
+  }
+  .horizon-btn:hover {
+    background: #151c18;
+    border-color: var(--border-main);
+    color: var(--vellum);
+  }
+  #btn-horizon-toggle.active {
+    background: #17231c;
+    color: var(--vellum);
+    border-color: var(--border-main);
+  }
+  #btn-horizon-2x.active {
+    background: var(--c-amber);
+    border-color: var(--c-amber);
+    color: #050605;
+  }
+  #btn-horizon-2x.dimmed {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+  .legal-watermark {
+    font-size: 7px;
+    font-weight: normal;
+    letter-spacing: 0.75px;
+    color: rgba(110, 130, 119, 0.48);
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+  }
+  .ver-stamp {
+    font-size: 7.5px;
+    font-weight: bold;
+    letter-spacing: 0.9px;
+    color: var(--text-dim);
+    margin-right: 4px;
+    text-transform: uppercase;
+  }
+  #horizon-tray {
+    width: 100%;
+    height: 54px;
+    margin-top: 4px;
+    overflow: hidden;
+    opacity: 1;
+  }
+  #horizon-tray.collapsed {
+    height: 0;
+    margin-top: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #ascii-bed-wrap {
+    height: 54px;
+    padding: 2px 4px;
+  }
+  #ascii-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .knob-container.ext-locked .knob-svg {
+    opacity: 0.42;
+  }
+  .knob-container.ext-locked .knob-label {
+    color: var(--c-amber);
+  }
+
+</style>
+<script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
+<body>
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs><g id="k-ticks" stroke="#36453d" stroke-width="1.2"><line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-135,22,22)"/><line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-90,22,22)"/><line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(-45,22,22)"/><line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(0,22,22)"/><line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(45,22,22)"/><line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(90,22,22)"/><line x1="22" y1="1.5" x2="22" y2="4.5" transform="rotate(135,22,22)"/></g></defs></svg>
+<div id="chassis">
+    <div class="upper-deck">
+        <div class="vertical-text">KARST</div>
+        <div class="panel-core">
+
+            <!-- COLUMN 1: GLOBAL & OLED -->
+            <div class="column col-c1">
+                <div class="col-header">GLOBAL</div>
+                <div class="oled-container">
+                    <canvas id="scope" title="Cycle Scope / Seismograph / BPM"></canvas>
+                    <div class="oled-row">
+                        <button class="oled-btn" id="btn-activate">ACTIVATE</button>
+                        <button class="oled-btn" id="btn-scatter">SCATTER</button>
+                    </div>
+                    <div class="oled-row">
+                        <button class="oled-btn" id="btn-dump">DUMP</button>
+                        <button class="oled-btn" id="btn-rec">REC</button>
+                        <button class="oled-btn" id="btn-drift">DRIFT</button>
+                    </div>
+                    <div class="ab-row">
+                        <button class="oled-btn" id="btn-a" title="Capture State A">A</button>
+                        <div class="ascii-scrub" id="ab-scrub" title="Drag to Crossfade A / B">[■░░░░░░░]</div>
+                        <button class="oled-btn" id="btn-b" title="Capture State B">B</button>
+                    </div>
+                    <div class="cycle-box" title="Cycle Stored Presets">
+                        <button type="button" class="cycle-step" id="btn-preset-prev">&lt;</button>
+                        <div class="cycle-label" id="preset-label">INITIALIZED</div>
+                        <button type="button" class="cycle-step" id="btn-preset-next">&gt;</button>
+                    </div>
+                </div>
+                <div class="knob-group">
+                    <div class="knob-container">
+                        <div class="knob-label">SHEAR</div>
+                        <svg class="knob-svg" id="shear" data-val="0" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-group">
+                    <div class="knob-container" id="strata-wrap">
+                        <div class="knob-label" id="strata-label">STRATA</div>
+                        <svg class="knob-svg" id="strata" data-val="0.5" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-group">
+                    <div class="knob-container">
+                        <div class="knob-label">EROSION</div>
+                        <svg class="knob-svg" id="erosion" data-val="0" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUMN 2: I. MANTLE -->
+            <div class="column col-v1">
+                <div class="col-header" id="hdr-v1">I. MANTLE</div>
+                <div class="knob-group">
+                    <div class="knob-container">
+                        <div class="knob-label">MASS</div>
+                        <svg class="knob-svg" id="v1_mass" data-val="0.15" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-row">
+                    <div class="knob-container">
+                        <div class="knob-label">MATTER</div>
+                        <svg class="knob-svg" id="v1_matter" data-val="0.45" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                    <div class="knob-container">
+                        <div class="knob-label">DIV</div>
+                        <svg class="knob-svg" id="v1_clock" data-val="0.25" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-row">
+                    <div class="knob-container">
+                        <div class="knob-label">FLUID</div>
+                        <svg class="knob-svg" id="v1_fluid" data-val="0.15" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                    <div class="knob-container">
+                        <div class="knob-label">SLIP</div>
+                        <svg class="knob-svg" id="v1_gravity" data-val="0" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-group">
+                    <div class="knob-container">
+                        <div class="knob-label">VOL</div>
+                        <svg class="knob-svg" id="v1_vol" data-val="0.7" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="mute-btn" id="v1_mute" data-val="0" title="Mute Voice I"></div>
+            </div>
+
+            <!-- COLUMN 3: II. SHADOW -->
+            <div class="column col-v2">
+                <div class="col-header" id="hdr-v2">II. SHADOW</div>
+                <div class="knob-group">
+                    <div class="knob-container">
+                        <div class="knob-label">MASS</div>
+                        <svg class="knob-svg" id="v2_mass" data-val="0.22" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-row">
+                    <div class="knob-container">
+                        <div class="knob-label">MATTER</div>
+                        <svg class="knob-svg" id="v2_matter" data-val="0.35" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                    <div class="knob-container">
+                        <div class="knob-label">DIV</div>
+                        <svg class="knob-svg" id="v2_clock" data-val="0.5" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-row">
+                    <div class="knob-container">
+                        <div class="knob-label">FLUID</div>
+                        <svg class="knob-svg" id="v2_fluid" data-val="0.2" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                    <div class="knob-container">
+                        <div class="knob-label">SLIP</div>
+                        <svg class="knob-svg" id="v2_gravity" data-val="0" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-group">
+                    <div class="knob-container">
+                        <div class="knob-label">VOL</div>
+                        <svg class="knob-svg" id="v2_vol" data-val="0.65" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="mute-btn" id="v2_mute" data-val="0" title="Mute Voice II"></div>
+            </div>
+
+            <!-- COLUMN 4: III. FLINT -->
+            <div class="column col-v3">
+                <div class="col-header" id="hdr-v3">III. FLINT</div>
+                <div class="knob-group">
+                    <div class="knob-container">
+                        <div class="knob-label">MASS</div>
+                        <svg class="knob-svg" id="v3_mass" data-val="0.48" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-row">
+                    <div class="knob-container">
+                        <div class="knob-label">MATTER</div>
+                        <svg class="knob-svg" id="v3_matter" data-val="0.2" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                    <div class="knob-container">
+                        <div class="knob-label">DIV</div>
+                        <svg class="knob-svg" id="v3_clock" data-val="0.5" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-row">
+                    <div class="knob-container">
+                        <div class="knob-label">FLUID</div>
+                        <svg class="knob-svg" id="v3_fluid" data-val="0.08" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                    <div class="knob-container">
+                        <div class="knob-label">SLIP</div>
+                        <svg class="knob-svg" id="v3_gravity" data-val="0" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-group">
+                    <div class="knob-container">
+                        <div class="knob-label">VOL</div>
+                        <svg class="knob-svg" id="v3_vol" data-val="0.55" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="mute-btn" id="v3_mute" data-val="0" title="Mute Voice III"></div>
+            </div>
+
+            <!-- COLUMN 5: IV. APEX -->
+            <div class="column col-v4">
+                <div class="col-header" id="hdr-v4">IV. APEX</div>
+                <div class="knob-group">
+                    <div class="knob-container">
+                        <div class="knob-label">MASS</div>
+                        <svg class="knob-svg" id="v4_mass" data-val="0.78" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-row">
+                    <div class="knob-container">
+                        <div class="knob-label">MATTER</div>
+                        <svg class="knob-svg" id="v4_matter" data-val="0.12" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                    <div class="knob-container">
+                        <div class="knob-label">DIV</div>
+                        <svg class="knob-svg" id="v4_clock" data-val="0.75" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-row">
+                    <div class="knob-container">
+                        <div class="knob-label">FLUID</div>
+                        <svg class="knob-svg" id="v4_fluid" data-val="0.05" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                    <div class="knob-container">
+                        <div class="knob-label">SLIP</div>
+                        <svg class="knob-svg" id="v4_gravity" data-val="0" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-group">
+                    <div class="knob-container">
+                        <div class="knob-label">VOL</div>
+                        <svg class="knob-svg" id="v4_vol" data-val="0.5" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="mute-btn" id="v4_mute" data-val="0" title="Mute Voice IV"></div>
+            </div>
+
+            <!-- COLUMN 6: ENGINE -->
+            <div class="column col-c6">
+                <div class="col-header">ENGINE</div>
+                <div class="knob-group" style="margin-top: 22px;">
+                    <div class="knob-container">
+                        <div class="knob-label">BAKE</div>
+                        <svg class="knob-svg" id="bake" data-val="0" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-group" style="margin-top: 30px;">
+                    <div class="knob-container">
+                        <div class="knob-label">PING</div>
+                        <svg class="knob-svg" id="liquefaction" data-val="0" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+                <div class="knob-group" style="margin-top: 30px;">
+                    <div class="knob-container">
+                        <div class="knob-label">VOID</div>
+                        <svg class="knob-svg" id="collapse" data-val="0" viewBox="0 0 44 44">
+                            <use href="#k-ticks"/>
+                            <circle class="knob-bg" cx="22" cy="22" r="16.5"></circle>
+                            <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                            <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="vertical-text">TECTONIC RHYTHM ENGINE</div>
+    </div>
+
+    <!-- LITHIC SEQUENCER SHELF -->
+    <div id="seq-shelf">
+        <div class="seq-bar">
+            <div class="seq-section">
+                <span class="seq-title">LITHIC SEQUENCER</span>
+                <button class="seq-btn v-sel active" data-v="0">I. MANTLE</button>
+                <button class="seq-btn v-sel" data-v="1">II. SHADOW</button>
+                <button class="seq-btn v-sel" data-v="2">III. FLINT</button>
+                <button class="seq-btn v-sel" data-v="3">IV. APEX</button>
+            </div>
+            <div class="seq-section">
+                <button class="seq-btn" id="btn-seq-trig" title="Trigger Voices from 16-Step Grid Instead of DIV Clocks">SEQ TRIG: OFF</button>
+                <button class="seq-btn" id="btn-lock-mode" title="Toggle Step Lock Editing (or Shift / Right-Click Any Step)">LOCK</button>
+                <button class="seq-btn" id="btn-page" title="Cycle Pattern Length (16 / 32 / 64 Steps)">LEN: 16</button>
+                <button class="seq-btn" id="btn-view-page" title="Switch Active 16-Step Page">PG: 1/1</button>
+                <button class="seq-btn" id="btn-clr-locks" title="Clear All Steps & Modulation on Active Lane">CLR</button>
+                <div style="display:flex; align-items:center; gap:6px; margin-left:6px; padding-left:8px; border-left:1px solid var(--border-inner);">
+                    <span class="knob-label" style="margin:0; color:var(--c-red-dim); font-size:8.5px;">DRAG</span>
+                    <svg class="knob-svg" id="seq_drag" data-val="0" viewBox="0 0 44 44" style="width:26px; height:26px;">
+                        <circle class="knob-bg" cx="22" cy="22" r="16.5" style="stroke:var(--c-red-dim);"></circle>
+                        <circle class="knob-cap" cx="22" cy="22" r="11.5"></circle>
+                        <line class="knob-indicator" x1="22" y1="22" x2="22" y2="7.5"></line>
+                    </svg>
+                </div>
+            </div>
+        </div>
+        <div class="seq-steps" id="seq-steps"></div>
+        <div id="horizon-section">
+            <div id="horizon-bar">
+                <div class="horizon-group">
+                    <button class="horizon-btn active" id="btn-horizon-toggle" title="Expand or Collapse ASCII Horizon Visualiser">HORIZON</button>
+                    <button class="horizon-btn" id="btn-horizon-2x" title="Toggle 2X High-Density ASCII Visualiser (Higher CPU)">2X REZ</button>
+                </div>
+                <span class="legal-watermark">&copy; 2026 Daniel James Corker / quiet machinery &middot; All Rights Reserved</span>
+                <div class="horizon-group">
+                    <span class="ver-stamp" id="ver-stamp">v0.2.3-beta</span>
+                    <button class="horizon-btn" id="btn-ui-zoom" title="Cycle Plugin Window Scale (100% / 125% / 150%)">100%</button>
+                </div>
+            </div>
+            <div id="horizon-tray"><div id="ascii-bed-wrap"><canvas id="ascii-canvas"></canvas></div></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// KARST v0.2.3-beta UI bridge (quiet machinery)
+const IS_JUCE = Boolean(window.__JUCE__ && window.__JUCE__.backend);
+const INIT_PARAMS = {"strata":0.5,"liquefaction":0,"erosion":0,"bake":0,"collapse":0,"shear":0,"v1_mass":0.15,"v1_matter":0.45,"v1_gravity":0,"v1_fluid":0.15,"v1_clock":0.25,"v1_vol":0.7,"v1_mute":0,"v2_mass":0.22,"v2_matter":0.35,"v2_gravity":0,"v2_fluid":0.2,"v2_clock":0.5,"v2_vol":0.65,"v2_mute":0,"v3_mass":0.48,"v3_matter":0.2,"v3_gravity":0,"v3_fluid":0.08,"v3_clock":0.5,"v3_vol":0.55,"v3_mute":0,"v3_warp":0,"v4_mass":0.78,"v4_matter":0.12,"v4_gravity":0,"v4_fluid":0.05,"v4_clock":0.75,"v4_vol":0.5,"v4_mute":0,"v4_warp":0,"seq_drag":0,"seq_trig_mode":0};
+
+function emitJuce(eventId, payload) {
+    if (IS_JUCE) window.__JUCE__.backend.emitEvent(eventId, payload || {});
+}
+
+if (IS_JUCE) {
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// Viewport scaling & zoom
+let uiZoom = 1.0;
+const zoomSteps = [1.0, 1.25, 1.5];
+const chassisEl = document.getElementById('chassis');
+const zoomBtnEl = document.getElementById('btn-ui-zoom');
+if (!IS_JUCE && zoomBtnEl) zoomBtnEl.style.display = 'none';
+
+function fitToScreen() {
+    if (!chassisEl) return;
+    const w = chassisEl.offsetWidth;
+    const h = chassisEl.offsetHeight;
+    if (!w || !h) return;
+    const pad = IS_JUCE ? 12 : 16;
+    const availW = Math.max(200, window.innerWidth - pad);
+    const availH = Math.max(200, window.innerHeight - pad);
+    const maxScale = IS_JUCE ? 2.0 : 1.45;
+    const scale = Math.min(maxScale, availW / w, availH / h);
+    chassisEl.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', fitToScreen);
+fitToScreen();
+setTimeout(fitToScreen, 40);
+
+if (zoomBtnEl) {
+    zoomBtnEl.addEventListener('click', () => {
+        const idx = zoomSteps.findIndex((z) => Math.abs(z - uiZoom) < 0.05);
+        uiZoom = zoomSteps[(idx + 1) % zoomSteps.length];
+        zoomBtnEl.textContent = Math.round(uiZoom * 100) + '%';
+        emitJuce('karstUi', { action: 'setZoom', zoom: uiZoom });
+    });
+}
+
+// Cached DOM references (avoid repeated getElementById during 60 Hz telemetry)
+const knobElsById = {};
+const knobIndById = {};
+const lastKnobVal = {};
+const muteElsById = {};
+document.querySelectorAll('.knob-svg').forEach((k) => {
+    knobElsById[k.id] = k;
+    knobIndById[k.id] = k.querySelector('.knob-indicator');
+});
+document.querySelectorAll('.mute-btn').forEach((b) => {
+    muteElsById[b.id] = b;
+});
+const hdrEls = [
+    document.getElementById('hdr-v1'),
+    document.getElementById('hdr-v2'),
+    document.getElementById('hdr-v3'),
+    document.getElementById('hdr-v4')
+];
+const vSelBtns = Array.from(document.querySelectorAll('.v-sel'));
+const btnActivateEl = document.getElementById('btn-activate');
+const btnSeqTrigEl = document.getElementById('btn-seq-trig');
+const btnLockModeEl = document.getElementById('btn-lock-mode');
+const btnPageEl = document.getElementById('btn-page');
+const btnViewPageEl = document.getElementById('btn-view-page');
+const clrBtnEl = document.getElementById('btn-clr-locks');
+const driftBtnEl = document.getElementById('btn-drift');
+const abScrubEl = document.getElementById('ab-scrub');
+const btnAEl = document.getElementById('btn-a');
+const btnBEl = document.getElementById('btn-b');
+const presetLabelEl = document.getElementById('preset-label');
+const strataWrapEl = document.getElementById('strata-wrap');
+const strataLabelEl = document.getElementById('strata-label');
+const stepsContainer = document.getElementById('seq-steps');
+
+// Core state
+let scopeData = new Uint8Array(128).fill(128);
+let isPlaying = IS_JUCE;
+let presets = IS_JUCE ? {} : JSON.parse(localStorage.getItem('karst_presets_v2') || localStorage.getItem('karst_presets_v1') || '{}');
+let presetKeys = ['init', ...Object.keys(presets)];
+let currentPresetIdx = 0;
+
+const canvas = document.getElementById('scope');
+const ctx = canvas.getContext('2d');
+canvas.width = 140;
+canvas.height = 38;
+
+let scopeMode = 0;
+let seismoHistory = new Array(canvas.width).fill(0);
+let liveEnvs = [0, 0, 0, 0];
+canvas.addEventListener('click', () => { scopeMode = (scopeMode + 1) % 3; });
+
+let laneLengths = [16, 16, 16, 16];
+let lanePlaySteps = [0, 0, 0, 0];
+let browserGlobalStep = -1;
+let viewPage = 0;
+let activeTrack = 0;
+let lockMode = false;
+let seqTrigMode = false;
+let editingStep = null;
+let activeDragKnobId = null;
+let stepPaintVal = null;
+let stepPaintPointerId = null;
+let lastPaintedSlot = -1;
+let lenDrag = null;
+let seqTotalTrigs = 0;
+let seqTotalLocks = 0;
+
+function getActiveLaneLength() {
+    return Math.max(1, Math.min(64, laneLengths[activeTrack] || 16));
+}
+
+function getMaxPagesForTrack(trackIdx) {
+    const len = Math.max(1, Math.min(64, laneLengths[trackIdx] || 16));
+    return Math.max(1, Math.ceil(len / 16));
+}
+
+function isLanesDecoupled() {
+    return laneLengths[0] !== laneLengths[1]
+        || laneLengths[0] !== laneLengths[2]
+        || laneLengths[0] !== laneLengths[3];
+}
+
+function updateLenAndPageLabels() {
+    const len = getActiveLaneLength();
+    const maxPages = getMaxPagesForTrack(activeTrack);
+    if (viewPage >= maxPages) viewPage = maxPages - 1;
+    if (btnPageEl) {
+        btnPageEl.textContent = `LEN: ${len}`;
+        btnPageEl.classList.toggle('decoupled', isLanesDecoupled() || (len !== 16 && len !== 32 && len !== 64));
+    }
+    if (btnViewPageEl) {
+        btnViewPageEl.textContent = `PG: ${viewPage + 1}/${maxPages}`;
+    }
+}
+
+function updateLockButtonUi() {
+    if (btnLockModeEl) {
+        btnLockModeEl.classList.toggle('active', lockMode || editingStep !== null);
+    }
+}
+
+const baseParams = {};
+for (const id in knobElsById) {
+    baseParams[id] = INIT_PARAMS[id] !== undefined ? INIT_PARAMS[id] : parseFloat(knobElsById[id].dataset.val);
+}
+
+function makeEmptySeqTracks() {
+    return Array.from({ length: 4 }, () =>
+        Array.from({ length: 64 }, () => ({ trig: false, locks: {} }))
+    );
+}
+let seqTracks = makeEmptySeqTracks();
+
+function recomputeSeqDensity() {
+    let trigs = 0;
+    let locks = 0;
+    for (let v = 0; v < 4; v++) {
+        const len = Math.max(1, Math.min(64, laneLengths[v] || 16));
+        for (let s = 0; s < len; s++) {
+            const cell = seqTracks[v][s];
+            if (cell.trig) trigs++;
+            for (const _k in cell.locks) locks++;
+        }
+    }
+    seqTotalTrigs = trigs;
+    seqTotalLocks = locks;
+}
+
+const voiceParamMap = [
+    ['v1_mass', 'v1_matter', 'v1_clock', 'v1_fluid', 'v1_gravity', 'v1_vol'],
+    ['v2_mass', 'v2_matter', 'v2_clock', 'v2_fluid', 'v2_gravity', 'v2_vol'],
+    ['v3_mass', 'v3_matter', 'v3_clock', 'v3_fluid', 'v3_gravity', 'v3_vol'],
+    ['v4_mass', 'v4_matter', 'v4_clock', 'v4_fluid', 'v4_gravity', 'v4_vol']
+];
+const globalLockableParams = ['shear', 'erosion', 'bake', 'liquefaction', 'collapse'];
+const allLockableParams = [...voiceParamMap[0], ...voiceParamMap[1], ...voiceParamMap[2], ...voiceParamMap[3], ...globalLockableParams];
+
+function ownerVoiceOf(paramId) {
+    if (paramId.startsWith('v1_')) return 0;
+    if (paramId.startsWith('v2_')) return 1;
+    if (paramId.startsWith('v3_')) return 2;
+    if (paramId.startsWith('v4_')) return 3;
+    return -1;
+}
+
+// OLED scope & host sync readout
+let hostSync = { hasHost: false, playing: false, bpm: 120 };
+
+function updateExtTempoIndicator() {
+    const extLocked = IS_JUCE && seqTrigMode && hostSync.hasHost;
+    if (strataWrapEl) strataWrapEl.classList.toggle('ext-locked', extLocked);
+    if (strataLabelEl) strataLabelEl.textContent = extLocked ? 'STRATA · EXT' : 'STRATA';
+}
+
+function drawScope() {
+    requestAnimationFrame(drawScope);
+    ctx.fillStyle = '#030403';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (scopeMode === 2) {
+        if (IS_JUCE && seqTrigMode && hostSync.hasHost) {
+            const extBpm = Math.round(hostSync.bpm || 120);
+            ctx.fillStyle = hostSync.playing ? '#4e8f60' : '#a67a3c';
+            ctx.font = 'bold 11px "Courier New", Menlo, monospace';
+            ctx.fillText(`${extBpm} BPM ${hostSync.playing ? 'EXT' : 'WAIT'}`, 8, 16);
+        } else {
+            const strataVal = baseParams['strata'] !== undefined ? baseParams['strata'] : 0.5;
+            const bpm = Math.round(strataVal * 3.5 * 60);
+            ctx.fillStyle = '#4e8f60';
+            ctx.font = 'bold 11px "Courier New", Menlo, monospace';
+            ctx.fillText(bpm > 0 ? `${bpm} BPM` : 'DRONE', 8, 16);
+        }
+        ctx.fillStyle = '#6e8277';
+        ctx.font = 'bold 9px "Courier New", Menlo, monospace';
+        const activeStep = lanePlaySteps[activeTrack] || 0;
+        ctx.fillText(`STEP ${String(activeStep + 1).padStart(2, '0')} / ${getActiveLaneLength()}`, 8, 31);
+        return;
+    }
+
+    ctx.fillStyle = '#18221d';
+    for (let x = 2; x < canvas.width - 2; x += 4) ctx.fillRect(x, Math.floor(canvas.height * 0.5), 1, 1);
+
+    if (!isPlaying) return;
+    if (!IS_JUCE) { if (!analyzer) return; analyzer.getByteTimeDomainData(scopeData); }
+
+    if (scopeMode === 0) {
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#4e8f60';
+        ctx.beginPath();
+        const sliceWidth = canvas.width / scopeData.length;
+        let x = 0;
+        for (let i = 0; i < scopeData.length; i++) {
+            const y = (scopeData[i] / 128.0) * (canvas.height * 0.5);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+            x += sliceWidth;
+        }
+        ctx.lineTo(canvas.width, canvas.height * 0.5);
+        ctx.stroke();
+    } else if (scopeMode === 1) {
+        let peak = 0;
+        for (let i = 0; i < scopeData.length; i++) {
+            const v = Math.abs(scopeData[i] - 128) / 128.0;
+            if (v > peak) peak = v;
+        }
+        seismoHistory.shift();
+        seismoHistory.push(peak);
+        ctx.fillStyle = '#c45858';
+        for (let x = 0; x < canvas.width; x++) {
+            const h = seismoHistory[x] * canvas.height;
+            ctx.fillRect(x, canvas.height - h, 1, h);
+        }
+    }
+}
+drawScope();
+
+function setKnobVisual(knob, val, force = false) {
+    val = Math.max(0, Math.min(1, val));
+    if (!force && lastKnobVal[knob.id] !== undefined && Math.abs(lastKnobVal[knob.id] - val) < 0.0005) {
+        return;
+    }
+    lastKnobVal[knob.id] = val;
+    knob.dataset.val = val;
+    const angle = -135 + (val * 270);
+    const ind = knobIndById[knob.id];
+    if (ind) ind.setAttribute('transform', `rotate(${angle}, 22, 22)`);
+}
+
+function sendParam(id, val, gesture = 'change') {
+    if (IS_JUCE) {
+        emitJuce('karstParam', { id, value: val, gesture });
+    } else if (karstNode) { karstNode.port.postMessage({ id, value: val }); }
+}
+
+function setKnobValue(knob, val, mode = 'user') {
+    val = Math.max(0, Math.min(1, val));
+    setKnobVisual(knob, val);
+
+    if (knob.id === 'seq_drag' || knob.id === 'strata') {
+        baseParams[knob.id] = val;
+        sendParam(knob.id, val, mode === 'preset' ? 'click' : 'change');
+        return;
+    }
+
+    if (mode === 'user') {
+        if (editingStep !== null) {
+            seqTracks[activeTrack][editingStep].locks[knob.id] = val;
+            knob.classList.add('plocked');
+            if (IS_JUCE) {
+                emitJuce('karstSeq', { action: 'setLock', track: activeTrack, step: editingStep, param: knob.id, value: val });
+            } else {
+                sendParam(knob.id, val);
+            }
+            recomputeSeqDensity();
+            renderSequencerSteps();
+        } else {
+            baseParams[knob.id] = val;
+            knob.classList.remove('mod-active');
+            sendParam(knob.id, val, 'change');
+        }
+    } else if (mode === 'preset') {
+        baseParams[knob.id] = val;
+        sendParam(knob.id, val, 'click');
+    } else if (mode === 'seq') {
+        sendParam(knob.id, val, 'change');
+    }
+}
+
+function setMuteValue(btn, val, silent = false) {
+    val = val ? 1 : 0;
+    if (parseFloat(btn.dataset.val) === val && silent) return;
+    btn.dataset.val = val;
+    btn.classList.toggle('active', Boolean(val));
+    if (!silent) sendParam(btn.id, val, 'click');
+}
+
+function updateHeaderActivity(voiceIdx, intensity, r, g, b) {
+    const el = hdrEls[voiceIdx];
+    if (!el) return;
+    const i = Math.min(1, intensity * 1.2);
+    el.style.color = i < 0.02 ? 'var(--text-dim)' : `rgba(${r}, ${g}, ${b}, ${0.65 + i * 0.35})`;
+}
+
+// Active lane switching (called by lane buttons, voice column headers, and auto-follow on voice controls)
+function selectSequencerTrack(trackIdx, notifyJuce = true, emitLearn = true) {
+    if (trackIdx < 0 || trackIdx > 3) return;
+    if (notifyJuce && IS_JUCE && (emitLearn || trackIdx !== activeTrack)) {
+        emitJuce('karstSeq', { action: 'setActiveTrack', track: trackIdx, emitLearn });
+    }
+    if (trackIdx === activeTrack) return;
+    activeTrack = trackIdx;
+    for (let i = 0; i < vSelBtns.length; i++) {
+        vSelBtns[i].classList.toggle('active', i === activeTrack);
+    }
+    if (editingStep !== null && editingStep >= getActiveLaneLength()) {
+        editingStep = null;
+        lockMode = false;
+        updateLockButtonUi();
+    }
+    updateLenAndPageLabels();
+    syncKnobsToEditState();
+    renderSequencerSteps();
+}
+
+// Knob drag, Shift-precision, double-click reset & voice auto-follow
+let activeDrag = null;
+
+for (const id in knobElsById) {
+    const knob = knobElsById[id];
+    setKnobVisual(knob, baseParams[id], true);
+
+    knob.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        if (editingStep === null) {
+            const voiceIdx = ownerVoiceOf(knob.id);
+            if (voiceIdx >= 0 && voiceIdx !== activeTrack) {
+                selectSequencerTrack(voiceIdx, true, false);
+            }
+        }
+        const startVal = parseFloat(knob.dataset.val);
+        activeDrag = { knob, lastY: e.clientY, curVal: startVal, pointerId: e.pointerId };
+        activeDragKnobId = knob.id;
+        try { knob.setPointerCapture(e.pointerId); } catch (_) {}
+        if (IS_JUCE && editingStep === null) {
+            emitJuce('karstParam', { id: knob.id, value: startVal, gesture: 'begin' });
+        }
+        e.preventDefault();
+    });
+
+    knob.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        if (editingStep !== null && knob.id !== 'seq_drag' && knob.id !== 'strata') {
+            delete seqTracks[activeTrack][editingStep].locks[knob.id];
+            knob.classList.remove('plocked');
+            setKnobVisual(knob, baseParams[knob.id], true);
+            if (IS_JUCE) {
+                emitJuce('karstSeq', { action: 'clearParamLock', track: activeTrack, step: editingStep, param: knob.id });
+            } else {
+                sendParam(knob.id, baseParams[knob.id]);
+            }
+            recomputeSeqDensity();
+            renderSequencerSteps();
+            return;
+        }
+        const defVal = INIT_PARAMS[knob.id] !== undefined ? INIT_PARAMS[knob.id] : 0.0;
+        baseParams[knob.id] = defVal;
+        knob.classList.remove('mod-active');
+        setKnobVisual(knob, defVal, true);
+        sendParam(knob.id, defVal, 'click');
+    });
+}
+
+window.addEventListener('pointermove', (e) => {
+    if (lenDrag) {
+        const dy = lenDrag.startY - e.clientY;
+        if (Math.abs(dy) >= 4) lenDrag.dragged = true;
+        if (lenDrag.dragged) {
+            const pxPerStep = e.shiftKey ? 10 : 4;
+            const nextLen = Math.max(1, Math.min(64, lenDrag.startLen + Math.round(dy / pxPerStep)));
+            if (nextLen !== lenDrag.currentLen) {
+                lenDrag.currentLen = nextLen;
+                applyActiveLaneLength(nextLen, true);
+            }
+        }
+        return;
+    }
+
+    if (stepPaintVal !== null) {
+        const rect = stepsContainer.getBoundingClientRect();
+        if (rect.width > 0) {
+            const rawSlot = Math.floor(((e.clientX - rect.left) / rect.width) * 16);
+            const slot = Math.max(0, Math.min(15, rawSlot));
+            if (lastPaintedSlot < 0) lastPaintedSlot = slot;
+            const dir = slot >= lastPaintedSlot ? 1 : -1;
+            for (let s = lastPaintedSlot; ; s += dir) {
+                paintStepSlot(s, false);
+                if (s === slot) break;
+            }
+            lastPaintedSlot = slot;
+        }
+        return;
+    }
+
+    if (!activeDrag) return;
+    const stepScale = e.shiftKey ? 0.001 : 0.005;
+    const dy = activeDrag.lastY - e.clientY;
+    activeDrag.lastY = e.clientY;
+    activeDrag.curVal = Math.max(0, Math.min(1, activeDrag.curVal + dy * stepScale));
+    setKnobValue(activeDrag.knob, activeDrag.curVal, 'user');
+});
+
+function finishPointerInteractions(isCancel = false) {
+    if (stepPaintPointerId !== null) {
+        try { stepsContainer.releasePointerCapture(stepPaintPointerId); } catch (_) {}
+    }
+    stepPaintVal = null;
+    stepPaintPointerId = null;
+    lastPaintedSlot = -1;
+
+    if (lenDrag) {
+        const { dragged, pointerId } = lenDrag;
+        lenDrag = null;
+        try { btnPageEl.releasePointerCapture(pointerId); } catch (_) {}
+        if (!dragged && !isCancel) {
+            const cur = getActiveLaneLength();
+            const nextLen = cur < 16 ? 16 : (cur < 32 ? 32 : (cur < 64 ? 64 : 16));
+            applyActiveLaneLength(nextLen, true);
+        }
+    }
+
+    if (!activeDrag) return;
+    const { knob, pointerId } = activeDrag;
+    if (IS_JUCE && editingStep === null) {
+        emitJuce('karstParam', { id: knob.id, value: parseFloat(knob.dataset.val), gesture: 'end' });
+    }
+    activeDrag = null;
+    activeDragKnobId = null;
+    try { knob.releasePointerCapture(pointerId); } catch (_) {}
+}
+window.addEventListener('pointerup', () => finishPointerInteractions(false));
+window.addEventListener('pointercancel', () => finishPointerInteractions(true));
+
+// Mute buttons & voice column headers (instant pointerdown + auto-follow)
+for (const id in muteElsById) {
+    const btn = muteElsById[id];
+    btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        if (editingStep === null) {
+            const voiceIdx = ownerVoiceOf(btn.id);
+            if (voiceIdx >= 0 && voiceIdx !== activeTrack) selectSequencerTrack(voiceIdx, true, false);
+        }
+        const current = parseFloat(btn.dataset.val);
+        setMuteValue(btn, current === 0 ? 1 : 0);
+    });
+}
+
+for (let v = 0; v < 4; v++) {
+    const hdr = hdrEls[v];
+    if (hdr) {
+        hdr.title = 'Focus Lane in Lithic Sequencer';
+        hdr.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            selectSequencerTrack(v, true, true);
+        });
+    }
+}
+
+// OLED performance buttons
+btnActivateEl.addEventListener('click', () => {
+    if (IS_JUCE) {
+        isPlaying = !isPlaying;
+        btnActivateEl.classList.toggle('active', isPlaying);
+        sendParam('active', isPlaying ? 1 : 0, 'click');
+        return;
+    }
+    if (!audioCtx) { initBrowserAudio(); }
+    else if (audioCtx.state === 'running') { audioCtx.suspend(); isPlaying = false; btnActivateEl.classList.remove('active'); }
+    else { audioCtx.resume(); isPlaying = true; btnActivateEl.classList.add('active'); }
+});
+
+document.getElementById('btn-scatter').addEventListener('click', () => {
+    if (IS_JUCE && editingStep === null) {
+        emitJuce('karstPerf', { action: 'scatter' });
+        return;
+    }
+    for (const id in knobElsById) {
+        if (id !== 'seq_drag') {
+            setKnobValue(knobElsById[id], Math.random(), 'user');
+        }
+    }
+});
+
+let isDrifting = false;
+driftBtnEl.addEventListener('click', () => {
+    isDrifting = !isDrifting;
+    driftBtnEl.classList.toggle('active', isDrifting);
+    if (IS_JUCE) emitJuce('karstPerf', { action: 'toggleDrift' });
+});
+
+// A/B crossfader
+let hasNativeA = false;
+let hasNativeB = false;
+
+function renderAbBar(mix) {
+    const cells = 8;
+    const pos = Math.max(0, Math.min(cells - 1, Math.round(mix * (cells - 1))));
+    let bar = '';
+    for (let i = 0; i < cells; i++) bar += (i === pos) ? '■' : '░';
+    abScrubEl.textContent = `[${bar}]`;
+}
+
+function updateAbUi(hasA, hasB, mix) {
+    hasNativeA = hasA;
+    hasNativeB = hasB;
+    btnAEl.classList.toggle('active', hasA && mix <= 0.5);
+    btnBEl.classList.toggle('active', hasB && mix > 0.5);
+    renderAbBar(mix);
+}
+
+btnAEl.addEventListener('click', () => {
+    if (IS_JUCE) {
+        emitJuce('karstPerf', { action: 'captureA' });
+        updateAbUi(true, hasNativeB, 0);
+        return;
+    }
+    stateA = { ...baseParams };
+    btnAEl.classList.add('active');
+    btnBEl.classList.remove('active');
+    renderAbBar(0);
+});
+
+btnBEl.addEventListener('click', () => {
+    if (IS_JUCE) {
+        emitJuce('karstPerf', { action: 'captureB' });
+        updateAbUi(hasNativeA, true, 1);
+        return;
+    }
+    stateB = { ...baseParams };
+    btnBEl.classList.add('active');
+    btnAEl.classList.remove('active');
+    renderAbBar(1);
+});
+
+let isAbDragging = false;
+function scrubAb(clientX) {
+    const rect = abScrubEl.getBoundingClientRect();
+    const mix = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    if (IS_JUCE) {
+        if (!hasNativeA || !hasNativeB) return;
+        updateAbUi(hasNativeA, hasNativeB, mix);
+        emitJuce('karstPerf', { action: 'scrubAB', mix });
+        return;
+    }
+    if (!stateA || !stateB) return;
+    renderAbBar(mix);
+    for (const id in knobElsById) {
+        if (id !== 'seq_drag') {
+            setKnobValue(knobElsById[id], stateA[id] * (1 - mix) + stateB[id] * mix, 'preset');
+        }
+    }
+}
+abScrubEl.addEventListener('pointerdown', (e) => { e.preventDefault(); isAbDragging = true; scrubAb(e.clientX); try { abScrubEl.setPointerCapture(e.pointerId); } catch (_) {} });
+abScrubEl.addEventListener('pointermove', (e) => { if (isAbDragging) scrubAb(e.clientX); });
+abScrubEl.addEventListener('pointerup', (e) => { isAbDragging = false; try { abScrubEl.releasePointerCapture(e.pointerId); } catch (_) {} });
+
+// Preset cycle-box & DUMP
+const words1 = ['OBSIDIAN', 'TECTONIC', 'SHADOW', 'ABYSSAL', 'CALDERA', 'PYROCLASTIC', 'MANTLE', 'SUBDUCTION'];
+const words2 = ['FRACTURE', 'TREMOR', 'VOID', 'SLIP', 'CORE', 'VEIN', 'CRUST', 'ECHO'];
+
+function refreshPresetList() {
+    presetKeys = ['init', ...Object.keys(presets)];
+    if (currentPresetIdx >= presetKeys.length) currentPresetIdx = 0;
+    const key = presetKeys[currentPresetIdx];
+    presetLabelEl.textContent = key === 'init' ? 'INITIALIZED' : key;
+}
+refreshPresetList();
+
+function cloneSeqTracks(tracks) {
+    return Array.from({ length: 4 }, (_, v) =>
+        Array.from({ length: 64 }, (_, s) => {
+            const src = (tracks && tracks[v] && tracks[v][s]) ? tracks[v][s] : { trig: false, locks: {} };
+            return { trig: Boolean(src.trig), locks: { ...(src.locks || {}) } };
+        })
+    );
+}
+
+function applyInitPatchLocal() {
+    editingStep = null;
+    lockMode = false;
+    btnLockModeEl.classList.remove('active');
+    if (IS_JUCE) {
+        emitJuce('karstPerf', { action: 'initPatch' });
+        return;
+    }
+    isDrifting = false;
+    driftBtnEl.classList.remove('active');
+    stateA = null; stateB = null;
+    btnAEl.classList.remove('active'); btnBEl.classList.remove('active');
+    renderAbBar(0);
+    for (const id in knobElsById) {
+        const v = INIT_PARAMS[id] !== undefined ? INIT_PARAMS[id] : 0;
+        knobElsById[id].classList.remove('mod-active', 'plocked');
+        setKnobValue(knobElsById[id], v, 'preset');
+    }
+    for (const id in muteElsById) setMuteValue(muteElsById[id], 0);
+    laneLengths = [16, 16, 16, 16];
+    lanePlaySteps = [0, 0, 0, 0];
+    browserGlobalStep = -1;
+    viewPage = 0;
+    seqTrigMode = false;
+    btnSeqTrigEl.classList.remove('active');
+    btnSeqTrigEl.textContent = 'SEQ TRIG: OFF';
+    sendParam('seq_trig_mode', 0, 'click');
+    updateLenAndPageLabels();
+    seqTracks = makeEmptySeqTracks();
+    recomputeSeqDensity();
+    updateExtTempoIndicator();
+    renderSequencerSteps();
+}
+
+function loadPresetByIndex(idx) {
+    currentPresetIdx = (idx + presetKeys.length) % presetKeys.length;
+    const key = presetKeys[currentPresetIdx];
+    presetLabelEl.textContent = key === 'init' ? 'INITIALIZED' : key;
+    if (key === 'init') {
+        applyInitPatchLocal();
+        return;
+    }
+
+    const raw = presets[key];
+    if (!raw) return;
+
+    editingStep = null;
+    lockMode = false;
+    btnLockModeEl.classList.remove('active');
+    if (IS_JUCE) emitJuce('karstSeq', { action: 'setEditingStep', track: activeTrack, step: -1 });
+
+    const paramMap = (raw.version === 2 && raw.params) ? raw.params : raw;
+    const muteMap = (raw.version === 2 && raw.mutes) ? raw.mutes : raw;
+    const batch = {};
+
+    for (const id in knobElsById) {
+        if (typeof paramMap[id] === 'number') {
+            const v = paramMap[id];
+            const el = knobElsById[id];
+            el.classList.remove('mod-active', 'plocked');
+            if (IS_JUCE) {
+                baseParams[id] = v;
+                setKnobVisual(el, v, true);
+                batch[id] = v;
+            } else {
+                setKnobValue(el, v, 'preset');
+            }
+        }
+    }
+    for (const id in muteElsById) {
+        if (muteMap[id] !== undefined) {
+            const mv = muteMap[id] ? 1 : 0;
+            setMuteValue(muteElsById[id], mv, IS_JUCE);
+            if (IS_JUCE) batch[id] = mv;
+        }
+    }
+
+    if (raw.version === 2) {
+        if (typeof raw.seqTrigMode === 'boolean') {
+            seqTrigMode = raw.seqTrigMode;
+            btnSeqTrigEl.classList.toggle('active', seqTrigMode);
+            btnSeqTrigEl.textContent = seqTrigMode ? 'SEQ TRIG: ON' : 'SEQ TRIG: OFF';
+            if (IS_JUCE) batch['seq_trig_mode'] = seqTrigMode ? 1 : 0;
+            else sendParam('seq_trig_mode', seqTrigMode ? 1 : 0, 'click');
+            updateExtTempoIndicator();
+        }
+        if (Array.isArray(raw.laneLengths) && raw.laneLengths.length === 4) {
+            for (let v = 0; v < 4; v++) {
+                laneLengths[v] = Math.max(1, Math.min(64, parseInt(raw.laneLengths[v], 10) || 16));
+            }
+            updateLenAndPageLabels();
+        } else if (typeof raw.seqLength === 'number') {
+            const len = Math.max(1, Math.min(64, raw.seqLength));
+            laneLengths = [len, len, len, len];
+            updateLenAndPageLabels();
+        }
+        if (Array.isArray(raw.seqTracks)) {
+            seqTracks = cloneSeqTracks(raw.seqTracks);
+            if (IS_JUCE) {
+                emitJuce('karstSeq', {
+                    action: 'loadFullPattern',
+                    length: getActiveLaneLength(),
+                    laneLengths: [...laneLengths],
+                    tracks: seqTracks
+                });
+            }
+        }
+    }
+
+    if (IS_JUCE) emitJuce('karstParamBatch', batch);
+    recomputeSeqDensity();
+    renderSequencerSteps();
+}
+
+document.getElementById('btn-preset-prev').addEventListener('click', () => loadPresetByIndex(currentPresetIdx - 1));
+document.getElementById('btn-preset-next').addEventListener('click', () => loadPresetByIndex(currentPresetIdx + 1));
+presetLabelEl.addEventListener('click', () => loadPresetByIndex(currentPresetIdx + 1));
+
+document.getElementById('btn-dump').addEventListener('click', () => {
+    if (IS_JUCE) {
+        emitJuce('karstPerf', { action: 'dump' });
+        return;
+    }
+    const name = words1[Math.floor(Math.random() * words1.length)] + ' ' + words2[Math.floor(Math.random() * words2.length)];
+    const mutes = {};
+    for (const id in muteElsById) mutes[id] = parseFloat(muteElsById[id].dataset.val) >= 0.5 ? 1 : 0;
+
+    presets[name] = {
+        version: 2,
+        params: { ...baseParams },
+        mutes,
+        seqLength: getActiveLaneLength(),
+        laneLengths: [...laneLengths],
+        seqTrigMode,
+        seqTracks: cloneSeqTracks(seqTracks)
+    };
+    localStorage.setItem('karst_presets_v2', JSON.stringify(presets));
+    refreshPresetList();
+    currentPresetIdx = presetKeys.indexOf(name);
+    presetLabelEl.textContent = name;
+});
+
+// Lithic Sequencer & cross-voice P-locks
+function syncKnobsToEditState() {
+    if (IS_JUCE) {
+        emitJuce('karstSeq', {
+            action: 'setEditingStep',
+            track: activeTrack,
+            step: editingStep === null ? -1 : editingStep
+        });
+    }
+    for (const id in knobElsById) {
+        if (id === 'seq_drag' || id === 'strata') continue;
+        const k = knobElsById[id];
+        k.classList.remove('plocked');
+        if (editingStep !== null) {
+            const locks = seqTracks[activeTrack][editingStep].locks;
+            if (locks[id] !== undefined) {
+                k.classList.add('plocked');
+                setKnobVisual(k, locks[id], true);
+                if (!IS_JUCE) sendParam(id, locks[id]);
+            } else {
+                setKnobVisual(k, baseParams[id], true);
+                if (!IS_JUCE) sendParam(id, baseParams[id]);
+            }
+        } else {
+            setKnobVisual(k, baseParams[id], true);
+            if (!IS_JUCE) sendParam(id, baseParams[id]);
+        }
+    }
+}
+
+function paintStepSlot(slot, isInitialClick) {
+    if (slot < 0 || slot > 15 || stepPaintVal === null) return;
+    const stepIdx = viewPage * 16 + slot;
+    if (stepIdx >= getActiveLaneLength()) return;
+    const stepObj = seqTracks[activeTrack][stepIdx];
+    if (!isInitialClick && stepObj.trig === stepPaintVal) return;
+    stepObj.trig = stepPaintVal;
+    if (stepBtnEls[slot]) stepBtnEls[slot].classList.toggle('trig-on', stepPaintVal);
+    if (IS_JUCE) {
+        emitJuce('karstSeq', {
+            action: 'toggleTrig',
+            track: activeTrack,
+            step: stepIdx,
+            trig: stepPaintVal,
+            emitLearn: isInitialClick
+        });
+    }
+    recomputeSeqDensity();
+}
+
+function applyActiveLaneLength(nextLen, notifyJuce = true) {
+    const clamped = Math.max(1, Math.min(64, Math.round(nextLen)));
+    laneLengths[activeTrack] = clamped;
+    if (editingStep !== null && editingStep >= clamped) {
+        editingStep = null;
+        lockMode = false;
+        updateLockButtonUi();
+        syncKnobsToEditState();
+    }
+    updateLenAndPageLabels();
+    if (notifyJuce && IS_JUCE) {
+        emitJuce('karstSeq', { action: 'setLength', track: activeTrack, length: clamped });
+    }
+    recomputeSeqDensity();
+    renderSequencerSteps();
+}
+
+const stepBtnEls = [];
+function initSequencerGridDom() {
+    stepsContainer.innerHTML = '';
+    for (let i = 0; i < 16; i++) {
+        const btn = document.createElement('div');
+        btn.className = 'step-btn';
+        btn.title = 'Left-click/drag: paint steps · Right-click: edit P-locks (triggered or blank)';
+        btn.innerHTML = '<span class="step-num"></span><div class="step-led"></div><div class="step-plock-ind"></div>';
+
+        // Right-click any triggered or blank step to highlight for P-lock editing; right-click again to exit
+        btn.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            const stepIdx = viewPage * 16 + i;
+            if (stepIdx >= getActiveLaneLength()) return;
+            if (editingStep === stepIdx) {
+                editingStep = null;
+                lockMode = false;
+            } else {
+                editingStep = stepIdx;
+            }
+            updateLockButtonUi();
+            syncKnobsToEditState();
+            renderSequencerSteps();
+        });
+
+        // Instant pointerdown input + gap-free captured drag-paint across all 16 steps
+        btn.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            const stepIdx = viewPage * 16 + i;
+            if (stepIdx >= getActiveLaneLength()) return;
+            const stepObj = seqTracks[activeTrack][stepIdx];
+
+            if (lockMode || e.shiftKey) {
+                if (e.detail === 2 && Object.keys(stepObj.locks).length > 0) {
+                    stepObj.locks = {};
+                    if (IS_JUCE) emitJuce('karstSeq', { action: 'clearStepLocks', track: activeTrack, step: stepIdx });
+                    recomputeSeqDensity();
+                    syncKnobsToEditState();
+                    renderSequencerSteps();
+                    return;
+                }
+                if (editingStep === stepIdx) {
+                    editingStep = null;
+                } else {
+                    editingStep = stepIdx;
+                }
+                updateLockButtonUi();
+                syncKnobsToEditState();
+                renderSequencerSteps();
+                return;
+            }
+
+            // Left-clicking the grid exits right-click P-lock edit cleanly before painting
+            if (editingStep !== null) {
+                editingStep = null;
+                updateLockButtonUi();
+                syncKnobsToEditState();
+                renderSequencerSteps();
+            }
+
+            // Double-press on a step with P-locks strips its locks and restores its original trigger state
+            if (e.detail === 2 && Object.keys(stepObj.locks).length > 0) {
+                const restoredTrig = !stepObj.trig;
+                stepObj.locks = {};
+                stepObj.trig = restoredTrig;
+                btn.classList.toggle('trig-on', restoredTrig);
+                btn.classList.remove('has-plock');
+                if (IS_JUCE) {
+                    emitJuce('karstSeq', { action: 'clearStepLocks', track: activeTrack, step: stepIdx });
+                    emitJuce('karstSeq', { action: 'toggleTrig', track: activeTrack, step: stepIdx, trig: restoredTrig, emitLearn: false });
+                }
+                recomputeSeqDensity();
+                syncKnobsToEditState();
+                return;
+            }
+
+            stepPaintVal = !stepObj.trig;
+            stepPaintPointerId = e.pointerId;
+            lastPaintedSlot = i;
+            paintStepSlot(i, true);
+            try { stepsContainer.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+
+        stepsContainer.appendChild(btn);
+        stepBtnEls.push(btn);
+    }
+}
+
+function renderSequencerSteps() {
+    const offset = viewPage * 16;
+    const laneLen = getActiveLaneLength();
+    const lanePlay = lanePlaySteps[activeTrack] || 0;
+    for (let i = 0; i < 16; i++) {
+        const stepIdx = offset + i;
+        const stepObj = seqTracks[activeTrack][stepIdx];
+        const btn = stepBtnEls[i];
+        if (!btn) continue;
+
+        btn.dataset.vcolor = activeTrack;
+        const outOfRange = stepIdx >= laneLen;
+        btn.classList.toggle('out-of-range', outOfRange);
+        btn.classList.toggle('trig-on', !outOfRange && Boolean(stepObj.trig));
+        let hasLock = false;
+        if (!outOfRange) {
+            for (const _k in stepObj.locks) { hasLock = true; break; }
+        }
+        btn.classList.toggle('has-plock', hasLock);
+        btn.classList.toggle('playhead', !outOfRange && stepIdx === lanePlay && isPlaying);
+        btn.classList.toggle('editing', !outOfRange && stepIdx === editingStep);
+        const numEl = btn.firstChild;
+        if (numEl) numEl.textContent = String(stepIdx + 1);
+    }
+}
+
+function updatePlayheadCells() {
+    const offset = viewPage * 16;
+    const laneLen = getActiveLaneLength();
+    const lanePlay = lanePlaySteps[activeTrack] || 0;
+    for (let i = 0; i < 16; i++) {
+        if (stepBtnEls[i]) {
+            const stepIdx = offset + i;
+            stepBtnEls[i].classList.toggle('playhead', isPlaying && stepIdx < laneLen && stepIdx === lanePlay);
+        }
+    }
+}
+
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && (editingStep !== null || lockMode)) {
+        editingStep = null;
+        lockMode = false;
+        updateLockButtonUi();
+        syncKnobsToEditState();
+        renderSequencerSteps();
+    }
+});
+
+initSequencerGridDom();
+updateLenAndPageLabels();
+renderSequencerSteps();
+
+vSelBtns.forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        selectSequencerTrack(parseInt(btn.dataset.v, 10), true, true);
+    });
+});
+
+btnLockModeEl.addEventListener('click', () => {
+    if (lockMode || editingStep !== null) {
+        lockMode = false;
+        editingStep = null;
+    } else {
+        lockMode = true;
+        const offset = viewPage * 16;
+        const laneLen = getActiveLaneLength();
+        let firstTrig = offset < laneLen ? offset : 0;
+        for (let i = 0; i < 16 && (offset + i) < laneLen; i++) {
+            if (seqTracks[activeTrack][offset + i].trig) { firstTrig = offset + i; break; }
+        }
+        editingStep = firstTrig;
+    }
+    updateLockButtonUi();
+    syncKnobsToEditState();
+    renderSequencerSteps();
+});
+
+btnSeqTrigEl.addEventListener('click', () => {
+    seqTrigMode = !seqTrigMode;
+    btnSeqTrigEl.classList.toggle('active', seqTrigMode);
+    btnSeqTrigEl.textContent = seqTrigMode ? 'SEQ TRIG: ON' : 'SEQ TRIG: OFF';
+    sendParam('seq_trig_mode', seqTrigMode ? 1 : 0, 'click');
+    updateExtTempoIndicator();
+});
+
+if (btnPageEl) {
+    btnPageEl.title = 'Click: double length (16 / 32 / 64) · Drag up/down: custom lane length (1–64)';
+    btnPageEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const curLen = getActiveLaneLength();
+        lenDrag = {
+            startY: e.clientY,
+            startLen: curLen,
+            currentLen: curLen,
+            dragged: false,
+            pointerId: e.pointerId
+        };
+        try { btnPageEl.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+}
+
+btnViewPageEl.addEventListener('click', () => {
+    const maxPages = getMaxPagesForTrack(activeTrack);
+    viewPage = (viewPage + 1) % maxPages;
+    updateLenAndPageLabels();
+    if (IS_JUCE) emitJuce('karstSeq', { action: 'setViewPage', page: viewPage });
+    renderSequencerSteps();
+});
+
+// CLR: instant pointerdown wipe of all triggers & P-locks on the active lane
+clrBtnEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    for (let s = 0; s < 64; s++) {
+        seqTracks[activeTrack][s].trig = false;
+        seqTracks[activeTrack][s].locks = {};
+    }
+    if (IS_JUCE) {
+        emitJuce('karstSeq', { action: 'clearTrack', track: activeTrack });
+    } else {
+        for (const id in knobElsById) {
+            if (id !== 'seq_drag' && id !== 'strata') {
+                knobElsById[id].classList.remove('mod-active');
+                setKnobVisual(knobElsById[id], baseParams[id], true);
+                sendParam(id, baseParams[id]);
+            }
+        }
+    }
+    recomputeSeqDensity();
+    syncKnobsToEditState();
+    renderSequencerSteps();
+    clrBtnEl.classList.add('flash');
+    setTimeout(() => clrBtnEl.classList.remove('flash'), 120);
+});
+
+// Collapsible Retina ASCII Horizon visualiser (1X / 2X REZ)
+let horizonOpen = true;
+let horizon2x = false;
+let asciiPhase = 0;
+let lastHorizonDrawMs = 0;
+
+const horizonTrayEl = document.getElementById('horizon-tray');
+const horizonToggleBtn = document.getElementById('btn-horizon-toggle');
+const horizon2xBtn = document.getElementById('btn-horizon-2x');
+const asciiCanvas = document.getElementById('ascii-canvas');
+const asciiCtx = asciiCanvas ? asciiCanvas.getContext('2d') : null;
+
+function applyHorizonUiState(notifyJuce) {
+    if (horizonTrayEl) horizonTrayEl.classList.toggle('collapsed', !horizonOpen);
+    if (horizonToggleBtn) horizonToggleBtn.classList.toggle('active', horizonOpen);
+    if (horizon2xBtn) {
+        horizon2xBtn.classList.toggle('active', horizon2x);
+        horizon2xBtn.classList.toggle('dimmed', !horizonOpen);
+    }
+    if (notifyJuce && IS_JUCE) {
+        emitJuce('karstUi', { action: 'setHorizon', open: horizonOpen });
+    } else {
+        fitToScreen();
+    }
+}
+
+if (horizonToggleBtn) {
+    horizonToggleBtn.addEventListener('click', () => {
+        horizonOpen = !horizonOpen;
+        applyHorizonUiState(true);
+    });
+}
+
+if (horizon2xBtn) {
+    horizon2xBtn.addEventListener('click', () => {
+        horizon2x = !horizon2x;
+        horizon2xBtn.classList.toggle('active', horizon2x);
+        if (IS_JUCE) emitJuce('karstUi', { action: 'setHorizon2x', enabled: horizon2x });
+    });
+}
+
+function getAsciiVoiceColors() {
+    const bake = baseParams['bake'] || 0;
+    const baseCols = [
+        [166, 122, 60],
+        [140, 150, 144],
+        [156, 163, 82],
+        [72, 126, 158]
+    ];
+    const stops = [];
+    for (let v = 0; v < 4; v++) {
+        const pList = voiceParamMap[v];
+        let dialSum = 0;
+        for (let p of pList) dialSum += (baseParams[p] || 0);
+        const dialNorm = dialSum / pList.length;
+        const env = Math.min(1, liveEnvs[v] * 1.35);
+
+        const colorWeight = Math.min(1, dialNorm * 1.15 + env * 0.45);
+        let r = 78 * (1 - colorWeight) + baseCols[v][0] * colorWeight;
+        let g = 143 * (1 - colorWeight) + baseCols[v][1] * colorWeight;
+        let b = 96 * (1 - colorWeight) + baseCols[v][2] * colorWeight;
+
+        if (bake > 0.01) {
+            const heat = Math.min(1, bake * 1.1);
+            r = r * (1 - heat) + 196 * heat;
+            g = g * (1 - heat) + (88 + env * 65) * heat;
+            b = b * (1 - heat) + (88 + env * 45) * heat;
+        }
+
+        const boost = 0.78 + env * 0.45 + dialNorm * 0.2;
+        stops.push(`rgb(${Math.min(235, Math.round(r * boost))}, ${Math.min(230, Math.round(g * boost))}, ${Math.min(220, Math.round(b * boost))})`);
+    }
+    return stops;
+}
+
+function renderAsciiHorizon(nowMs) {
+    requestAnimationFrame(renderAsciiHorizon);
+    if (!horizonOpen || !asciiCanvas || !asciiCtx) return;
+
+    const targetInterval = horizon2x ? 33 : 60;
+    if (nowMs - lastHorizonDrawMs < targetInterval) return;
+    lastHorizonDrawMs = nowMs;
+
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cssW = asciiCanvas.clientWidth || 980;
+    const cssH = asciiCanvas.clientHeight || 54;
+    const targetW = Math.max(1, Math.round(cssW * dpr));
+    const targetH = Math.max(1, Math.round(cssH * dpr));
+    if (asciiCanvas.width !== targetW || asciiCanvas.height !== targetH) {
+        asciiCanvas.width = targetW;
+        asciiCanvas.height = targetH;
+    }
+
+    const envEnergy = (liveEnvs[0] + liveEnvs[1] + liveEnvs[2] + liveEnvs[3]) * 0.35;
+    const patternDensity = Math.min(1.0, (seqTotalTrigs * 0.45 + seqTotalLocks * 2.2) / 34.0);
+    const density = Math.min(1.0, Math.max(patternDensity, envEnergy * 0.85));
+    asciiPhase += (horizon2x ? 0.032 : 0.045) + envEnergy * 0.24;
+
+    const cols = horizon2x ? 228 : 148;
+    const rows = horizon2x ? 10 : 5;
+    const boulderChars = horizon2x ? ' .,:;~+*=?%$#&80@' : ' .,:;+*?%S#&80@';
+
+    asciiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    asciiCtx.fillStyle = '#040504';
+    asciiCtx.fillRect(0, 0, cssW, cssH);
+
+    const stops = getAsciiVoiceColors();
+    const grad = asciiCtx.createLinearGradient(0, 0, cssW, 0);
+    grad.addColorStop(0.12, stops[0]);
+    grad.addColorStop(0.38, stops[1]);
+    grad.addColorStop(0.64, stops[2]);
+    grad.addColorStop(0.88, stops[3]);
+    asciiCtx.fillStyle = grad;
+
+    const fontSize = horizon2x ? 5.6 : 9.4;
+    const rowH = cssH / rows;
+    asciiCtx.font = `bold ${fontSize}px "Courier New", Menlo, Monaco, monospace`;
+    asciiCtx.textBaseline = 'middle';
+
+    const scopeLen = scopeData ? scopeData.length : 0;
+
+    for (let r = 0; r < rows; r++) {
+        let line = '';
+        const ny = rows > 1 ? (r / (rows - 1)) : 0.5;
+        for (let c = 0; c < cols; c++) {
+            const nx = c / cols;
+            if (density < 0.14) {
+                const hash = Math.sin((c + Math.floor(asciiPhase * 3)) * 12.9898 + r * 78.233) * 43758.5453;
+                const rand = hash - Math.floor(hash);
+                if (rand > 0.96 - (density * 0.22) - (envEnergy * 0.08)) {
+                    line += rand > 0.985 ? '+' : (rand > 0.972 ? ':' : '.');
+                } else {
+                    line += ' ';
+                }
+            } else {
+                let field = 0;
+                for (let b = 0; b < 4; b++) {
+                    const bx = 0.14 + b * 0.24 + Math.sin(asciiPhase * 0.3 + b * 2.1) * 0.035;
+                    const by = 0.68 - (liveEnvs[b] * 0.34);
+                    const dx = (nx - bx) * 3.8;
+                    const dy = (ny - by) * (horizon2x ? 1.15 : 1.05);
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    let crag = Math.sin(c * (horizon2x ? 0.32 : 0.45) + r * 1.5 + b) * 0.11
+                             + Math.cos(c * (horizon2x ? 0.14 : 0.18) - asciiPhase * 0.5) * 0.08;
+                    if (horizon2x && scopeLen > 0 && isPlaying) {
+                        const sIdx = Math.floor(nx * (scopeLen - 1));
+                        const wave = Math.abs((scopeData[sIdx] - 128) / 128.0);
+                        crag -= wave * 0.16;
+                    }
+                    const radius = (0.14 + density * 0.38) * (1.0 + liveEnvs[b] * 0.28);
+                    const contrib = Math.max(0, 1.0 - (dist + crag) / radius);
+                    if (contrib > field) field = contrib;
+                }
+
+                const grit = (Math.sin(c * 19.1 + r * 31.7 + Math.floor(asciiPhase * 2)) * 43758.5453) % 1;
+                if (field > 0.04) {
+                    const idx = Math.min(boulderChars.length - 1, Math.floor(field * boulderChars.length));
+                    line += boulderChars[idx];
+                } else if (Math.abs(grit) > 0.935 - density * 0.06) {
+                    line += '.';
+                } else {
+                    line += ' ';
+                }
+            }
+        }
+        asciiCtx.fillText(line, 4, rowH * (r + 0.5), cssW - 8);
+    }
+}
+requestAnimationFrame(renderAsciiHorizon);
+
+// Standalone browser AudioWorklet engine & WAV recorder (excluded from native AU/VST3 builds)
+const workletString = `
+class SafeDelay {
+    constructor(size) { this.size = size; this.buf = new Float32Array(size); this.writeIdx = 0; }
+    write(val) { if(isNaN(val)) val = 0; this.buf[this.writeIdx] = val; this.writeIdx = (this.writeIdx + 1) % this.size; }
+    read(sAgo) {
+        if(isNaN(sAgo)) sAgo = 0; sAgo = Math.max(0, Math.min(sAgo, this.size - 2));
+        let rPos = this.writeIdx - sAgo; while(rPos < 0) rPos += this.size;
+        let i1 = Math.floor(rPos); let i2 = (i1 + 1) % this.size; let frac = rPos - i1;
+        return this.buf[i1] + frac * (this.buf[i2] - this.buf[i1]);
+    }
+}
+class KarstProcessor extends AudioWorkletProcessor {
+    constructor() {
+        super();
+        this.p = { strata: 0.5, liquefaction: 0, erosion: 0, bake: 0, collapse: 0, shear: 0, v1_mass: 0.15, v1_matter: 0.45, v1_gravity: 0, v1_fluid: 0.15, v1_clock: 0.25, v1_vol: 0.7, v1_mute: 0, v2_mass: 0.22, v2_matter: 0.35, v2_gravity: 0, v2_fluid: 0.2, v2_clock: 0.5, v2_vol: 0.65, v2_mute: 0, v3_mass: 0.48, v3_matter: 0.2, v3_gravity: 0, v3_fluid: 0.08, v3_clock: 0.5, v3_vol: 0.55, v3_mute: 0, v3_warp: 0, v4_mass: 0.78, v4_matter: 0.12, v4_gravity: 0, v4_fluid: 0.05, v4_clock: 0.75, v4_vol: 0.5, v4_mute: 0, v4_warp: 0, seq_drag: 0, seq_trig_mode: 0 }; this.limGain = 1.0; this.isRec = false;
+        this.port.onmessage = e => {
+            if (e.data.type === 'ext_trig') {
+                if (e.data.v === 0) this.ext_t1 = 1;
+                if (e.data.v === 1) this.ext_t2 = 1;
+                if (e.data.v === 2) this.ext_t3 = 1;
+                if (e.data.v === 3) this.ext_t4 = 1;
+            } else if (e.data.type === 'set_rec') {
+                this.isRec = Boolean(e.data.active);
+            } else if (e.data.id && this.p[e.data.id] !== undefined) {
+                this.p[e.data.id] = e.data.value;
+            }
+        };
+        this.ext_t1=0; this.ext_t2=0; this.ext_t3=0; this.ext_t4=0;
+        this.seq_sub_acc=0; this.prev_seq_sub=0;
+        this.s_strata=0; this.s_liquefaction=0; this.s_erosion=0; this.s_bake=0; this.s_collapse=0; this.s_shear=0;
+        this.s_v1_mass_raw=0; this.s_v1_matter_raw=0; this.s_v1_fluid_slide=0; this.s_v1_clock=0; this.s_v1_vol=0; this.s_v1_gravity=0;
+        this.s_v2_mass_raw=0; this.s_v2_matter_raw=0; this.s_v2_fluid_slide=0; this.s_v2_clock=0; this.s_v2_vol=0; this.s_v2_gravity=0;
+        this.s_v3_mass_raw=0; this.s_v3_matter_raw=0; this.s_v3_fluid_slide=0; this.s_v3_clock=0; this.s_v3_vol=0; this.s_v3_gravity=0; this.s_v3_warp=0;
+        this.s_v4_mass_raw=0; this.s_v4_matter_raw=0; this.s_v4_fluid_slide=0; this.s_v4_clock=0; this.s_v4_vol=0; this.s_v4_gravity=0; this.s_v4_warp=0;
+        this.last_v1=0; this.last_v2=0; this.last_v3=0; this.last_v4=0; this.phase1=0; this.phase2=0;
+        this.del_L=new SafeDelay(96000); this.del_R=new SafeDelay(96000); this.rev1=new SafeDelay(96000); this.rev2=new SafeDelay(96000); this.crinkle_del=new SafeDelay(96000);
+        this.pink_filter=0; this.vactrol_state=0; this.opto_state=0; this.halo_lp=0; this.damp_L=0; this.damp_R=0;
+        this.rand2=0; this.rand3=0; this.rand4=0; this.slice_dice=0; this.glitch_step=0;
+        this.last_tap_L=0; this.last_tap_R=0; this.base_phase_acc=0; this.prev_base_phase=0;
+        this.c1_acc=0; this.c2_acc=0; this.c3_acc=0; this.c4_acc=0; this.prev_c1=0; this.prev_c2=0; this.prev_c3=0; this.prev_c4=0;
+        this.slice_phase_acc=0; this.prev_chopper=0; this.gate1_hold=0; this.gate2_hold=0; this.gate3_hold=0; this.gate4_hold=0;
+        this.slicer_env=0; this.raw_env1=0; this.raw_env2=0; this.env3=0; this.env4=0; this.sag_env=0; this.pitch_env1=0; this.pitch_env2=0; this.knock_env=0;
+        this.v1_mute_slide=0; this.v1_mute_slide2=0; this.v2_mute_slide=0; this.v2_mute_slide2=0; this.v3_mute_slide=0; this.v3_mute_slide2=0; this.v4_mute_slide=0; this.v4_mute_slide2=0;
+        this.prev_last_v1=0; this.flutter_acc=0; this.g3_slide=0; this.g4_slide=0; this.dc1_in=0; this.dc1_out=0; this.dc2_in=0; this.dc2_out=0;
+        this.TWOPI = Math.PI * 2; this.fc = 0; this.last_e1=0; this.last_e2=0;
+        this.slew_v1=0; this.slew_v2=0; this.slew_v3=0; this.slew_v4=0;
+    }
+    slide(t, c, u, d) { if(isNaN(c)) c=0; let diff=t-c; return c+(diff>0?diff/Math.max(1,u):diff/Math.max(1,d)); }
+    noise() { return Math.random()*2-1; }
+    wrap(v, min, max) { let r=max-min; if(r===0) return min; let res=(v-min)%r; if(res<0) res+=r; return res+min; }
+    safepow(b, e) { return Math.pow(Math.max(0,b),e); }
+    process(ins, outs, params) {
+        const outL=outs[0][0]; const outR=outs[0][1]; if(!outL || !outR) return true;
+        const sr=sampleRate; let env1=0, env2=0;
+
+        let drag_samples = Math.pow(this.p.seq_drag, 2) * (sr * 0.75);
+        let fast_slew = 64 + drag_samples;
+        let slow_slew = (this.p.seq_drag < 0.02) ? 120 : (3000 + drag_samples);
+
+        for (let i = 0; i < outL.length; i++) {
+            this.s_strata = this.slide(this.p.strata, this.s_strata, 100, 100); this.s_liquefaction = this.slide(this.p.liquefaction, this.s_liquefaction, fast_slew, fast_slew); this.s_erosion = this.slide(this.p.erosion, this.s_erosion, fast_slew, fast_slew); this.s_bake = this.slide(this.p.bake, this.s_bake, fast_slew, fast_slew); this.s_collapse = this.slide(this.p.collapse, this.s_collapse, fast_slew, fast_slew); this.s_shear = this.slide(this.p.shear, this.s_shear, fast_slew, fast_slew);
+            this.s_v1_mass_raw = this.slide(this.p.v1_mass, this.s_v1_mass_raw, slow_slew, slow_slew); let m_v1_mass = this.safepow(this.s_v1_mass_raw, 3); this.s_v1_matter_raw = this.slide(this.p.v1_matter, this.s_v1_matter_raw, slow_slew, slow_slew); let m_v1_matter = this.safepow(this.s_v1_matter_raw, 3); this.s_v1_fluid_slide = this.slide(this.p.v1_fluid, this.s_v1_fluid_slide, fast_slew, fast_slew); let m_v1_fluid = this.safepow(this.s_v1_fluid_slide, 3); this.s_v1_clock = this.slide(this.p.v1_clock, this.s_v1_clock, fast_slew, fast_slew); this.s_v1_vol = this.slide(this.p.v1_vol, this.s_v1_vol, fast_slew, fast_slew);
+            this.s_v2_mass_raw = this.slide(this.p.v2_mass, this.s_v2_mass_raw, slow_slew, slow_slew); let m_v2_mass = this.safepow(this.s_v2_mass_raw, 3); this.s_v2_matter_raw = this.slide(this.p.v2_matter, this.s_v2_matter_raw, slow_slew, slow_slew); let m_v2_matter = this.safepow(this.s_v2_matter_raw, 3); this.s_v2_fluid_slide = this.slide(this.p.v2_fluid, this.s_v2_fluid_slide, fast_slew, fast_slew); let m_v2_fluid = this.safepow(this.s_v2_fluid_slide, 3); this.s_v2_clock = this.slide(this.p.v2_clock, this.s_v2_clock, fast_slew, fast_slew); this.s_v2_vol = this.slide(this.p.v2_vol, this.s_v2_vol, fast_slew, fast_slew);
+            this.s_v3_mass_raw = this.slide(this.p.v3_mass, this.s_v3_mass_raw, slow_slew, slow_slew); let m_v3_mass = this.safepow(this.s_v3_mass_raw, 3); this.s_v3_matter_raw = this.slide(this.p.v3_matter, this.s_v3_matter_raw, slow_slew, slow_slew); let m_v3_matter = this.safepow(this.s_v3_matter_raw, 3); this.s_v3_fluid_slide = this.slide(this.p.v3_fluid, this.s_v3_fluid_slide, fast_slew, fast_slew); let m_v3_fluid = this.safepow(this.s_v3_fluid_slide, 3); this.s_v3_clock = this.slide(this.p.v3_clock, this.s_v3_clock, fast_slew, fast_slew); this.s_v3_vol = this.slide(this.p.v3_vol, this.s_v3_vol, fast_slew, fast_slew); this.s_v3_warp = this.slide(this.p.v3_warp, this.s_v3_warp, 200, 200);
+            this.s_v4_mass_raw = this.slide(this.p.v4_mass, this.s_v4_mass_raw, slow_slew, slow_slew); let m_v4_mass = this.safepow(this.s_v4_mass_raw, 3); this.s_v4_matter_raw = this.slide(this.p.v4_matter, this.s_v4_matter_raw, slow_slew, slow_slew); let m_v4_matter = this.safepow(this.s_v4_matter_raw, 3); this.s_v4_fluid_slide = this.slide(this.p.v4_fluid, this.s_v4_fluid_slide, fast_slew, fast_slew); let m_v4_fluid = this.safepow(this.s_v4_fluid_slide, 3); this.s_v4_clock = this.slide(this.p.v4_clock, this.s_v4_clock, fast_slew, fast_slew); this.s_v4_vol = this.slide(this.p.v4_vol, this.s_v4_vol, fast_slew, fast_slew); this.s_v4_warp = this.slide(this.p.v4_warp, this.s_v4_warp, 200, 200);
+            this.s_v1_gravity = this.slide(this.p.v1_gravity, this.s_v1_gravity, slow_slew, slow_slew); let m_v1_bleed = this.safepow(this.s_v1_gravity, 3); this.s_v2_gravity = this.slide(this.p.v2_gravity, this.s_v2_gravity, slow_slew, slow_slew); let m_v2_bleed = this.safepow(this.s_v2_gravity, 3); this.s_v3_gravity = this.slide(this.p.v3_gravity, this.s_v3_gravity, slow_slew, slow_slew); let m_v3_bleed = this.safepow(this.s_v3_gravity, 3); this.s_v4_gravity = this.slide(this.p.v4_gravity, this.s_v4_gravity, slow_slew, slow_slew); let m_v4_bleed = this.safepow(this.s_v4_gravity, 3);
+            let base_hz = this.s_strata * 3.5; let is_running = this.s_strata > 0.001 ? 1.0 : 0.0; let is_drone = this.s_strata <= 0.001 ? 1.0 : 0.0;
+            let rate1_mult = Math.pow(2, (this.s_v1_clock * 0.65 * 4) - 2); let rate2_mult = Math.pow(2, (this.s_v2_clock * 0.5 * 4) - 2); let rate3_mult = Math.pow(2, (this.s_v3_clock * 0.8 * 4) - 2); let rate4_mult = Math.pow(2, (this.s_v4_clock * 0.8 * 4) - 2);
+            let swing_amt = Math.min(this.s_shear * 5.0, 1.0) * 0.04; this.base_phase_acc = (this.base_phase_acc + base_hz/sr) % 1.0; let global_swing = Math.sin(this.base_phase_acc * this.TWOPI) * swing_amt;
+
+            let seq_sub = this.wrap(this.base_phase_acc * 4.0 + global_swing * 4.0, 0, 1);
+            if (seq_sub - this.prev_seq_sub < -0.5 && is_running) {
+                this.port.postMessage({ type: 'seq_tick' });
+            }
+            this.prev_seq_sub = seq_sub;
+
+            let d_base = this.base_phase_acc - this.prev_base_phase; this.prev_base_phase = this.base_phase_acc; let master_trig = (d_base < -0.5) ? is_running : 0; let fill_prob = Math.max(0.0, (this.s_shear - 0.2) * 1.25);
+            if (master_trig) { this.rand2 = Math.abs(this.noise()); this.rand3 = Math.abs(this.noise()); this.rand4 = Math.abs(this.noise()); this.slice_dice = Math.abs(this.noise()); }
+            let r2_mapped = (this.rand2 > 0.5) ? 0.5 : 1.5; let r3_mapped = (this.rand3 > 0.66) ? 2.0 : ((this.rand3 > 0.33) ? 1.5 : 0.5); let r4_mapped = (this.rand4 > 0.66) ? 4.0 : ((this.rand4 > 0.33) ? 2.0 : 1.5);
+            let mod_rate2 = rate2_mult * ((this.rand2 < fill_prob) ? r2_mapped : 1.0); let mod_rate3 = rate3_mult * ((this.rand3 < fill_prob) ? r3_mapped : 1.0); let mod_rate4 = rate4_mult * ((this.rand4 < fill_prob) ? r4_mapped : 1.0);
+            this.c1_acc = (this.c1_acc + (base_hz * rate1_mult)/sr) % 1.0; this.c2_acc = (this.c2_acc + (base_hz * mod_rate2)/sr) % 1.0; this.c3_acc = (this.c3_acc + (base_hz * mod_rate3)/sr) % 1.0; this.c4_acc = (this.c4_acc + (base_hz * mod_rate4)/sr) % 1.0;
+            let c1 = this.c1_acc; let c2 = this.wrap(this.c2_acc + global_swing, 0, 1); let c3 = this.wrap(this.c3_acc + (global_swing * 1.5), 0, 1); let c4 = this.wrap(this.c4_acc + (global_swing * 2.0), 0, 1);
+            let d_c1 = c1 - this.prev_c1; this.prev_c1 = c1; let d_c2 = c2 - this.prev_c2; this.prev_c2 = c2; let d_c3 = c3 - this.prev_c3; this.prev_c3 = c3; let d_c4 = c4 - this.prev_c4; this.prev_c4 = c4;
+            let raw_trig1 = (d_c1 < -0.5) ? is_running : 0; let raw_trig2 = (d_c2 < -0.5) ? is_running : 0; let raw_trig3 = (d_c3 < -0.5) ? is_running : 0; let raw_trig4 = (d_c4 < -0.5) ? is_running : 0;
+
+            if (this.p.seq_trig_mode > 0.5) {
+                raw_trig1 = this.ext_t1; this.ext_t1 = 0;
+                raw_trig2 = this.ext_t2; this.ext_t2 = 0;
+                raw_trig3 = this.ext_t3; this.ext_t3 = 0;
+                raw_trig4 = this.ext_t4; this.ext_t4 = 0;
+            } else {
+                if (this.ext_t1) { raw_trig1 = 1; this.ext_t1 = 0; }
+                if (this.ext_t2) { raw_trig2 = 1; this.ext_t2 = 0; }
+                if (this.ext_t3) { raw_trig3 = 1; this.ext_t3 = 0; }
+                if (this.ext_t4) { raw_trig4 = 1; this.ext_t4 = 0; }
+            }
+
+            if (raw_trig1) this.gate1_hold = 200; if (raw_trig2) this.gate2_hold = 200; if (raw_trig3) this.gate3_hold = 200; if (raw_trig4) this.gate4_hold = 200;
+            let cycle_033 = Math.sin(this.wrap(this.base_phase_acc * 0.33, 0, 1) * this.TWOPI); let fluid_ebb = 0.4 + (cycle_033 * 0.2);
+            let held_trig1 = (this.gate1_hold > 0) ? 1.0 : 0.0; if (this.gate1_hold > 0) this.gate1_hold--; let held_trig2 = (this.gate2_hold > 0) ? 1.0 : 0.0; if (this.gate2_hold > 0) this.gate2_hold--; let held_trig3 = (this.gate3_hold > 0) ? 1.0 : 0.0; if (this.gate3_hold > 0) this.gate3_hold--; let held_trig4 = (this.gate4_hold > 0) ? 1.0 : 0.0; if (this.gate4_hold > 0) this.gate4_hold--;
+            let gate1 = held_trig1; let gate2 = held_trig2; let gate3 = held_trig3 * (1 - m_v3_fluid) + fluid_ebb * m_v3_fluid; let gate4 = held_trig4 * (1 - m_v4_fluid) + fluid_ebb * m_v4_fluid;
+            let white_core = this.noise(); this.pink_filter = this.pink_filter * 0.9 + white_core * 0.1;
+            let slice_target = (this.slice_dice > 0.8) ? 32 : ((this.slice_dice > 0.6) ? 16 : ((this.slice_dice > 0.3) ? 8 : 4)); let max_mult = 2 + (this.s_erosion * 30); let actual_slice_mult = Math.min(slice_target, max_mult);
+            this.slice_phase_acc = this.wrap(this.slice_phase_acc + (base_hz * actual_slice_mult)/sr, 0, 1); let chopper = (this.slice_phase_acc < 0.5) ? 1.0 : 0.0; this.slicer_env = this.slide(chopper, this.slicer_env, 20, 200);
+            let d_chop = chopper - this.prev_chopper; if (d_chop > 0.5) { this.glitch_step = (this.glitch_step + 1) % 4; } this.prev_chopper = chopper;
+            let is_doppler = (this.glitch_step === 2 && this.s_erosion > 0.5) ? 1.0 : 0.0; let doppler_sag = this.slice_phase_acc * (this.s_erosion - 0.5) * 400 * is_doppler; let chop_mix = 1.0 * (1 - this.s_erosion) + this.slicer_env * this.s_erosion;
+            let att_1 = 80; let boom_tail1 = m_v1_fluid * sr * 1.5; let decay1 = sr * (0.05 + (m_v1_matter * 0.3)) + boom_tail1; this.raw_env1 = is_drone ? 1.0 : this.slide(gate1, this.raw_env1, att_1, decay1); env1 = this.safepow(this.raw_env1, 1.5);
+            let att_2 = 120; let boom_tail2 = m_v2_fluid * sr * 1.5; let decay2 = sr * (0.1 + (m_v2_matter * 2.0)) + boom_tail2; this.raw_env2 = is_drone ? 1.0 : this.slide(gate2, this.raw_env2, att_2, decay2); env2 = this.safepow(this.raw_env2, 1.5);
+            let power_draw = (this.s_v1_vol * m_v1_matter * env1) + (this.s_v2_vol * m_v2_matter * env2); let is_starving = power_draw > 1.35 ? 1.0 : 0.0; this.sag_env = this.slide(is_starving, this.sag_env, 400, 22050);
+            let pitch_sag = 1.0 - (this.sag_env * 0.06); let amp_sag = 1.0 - (this.sag_env * 0.5);
+            let att_3 = 2 + (m_v3_matter * 100); let dec_3 = sr * (0.05 + (m_v3_matter * 4.0)); this.env3 = is_drone ? 1.0 : this.slide(gate3, this.env3, att_3, dec_3);
+            let att_4 = 2 + (m_v4_matter * 100); let dec_4 = sr * (0.05 + (m_v4_matter * 4.0)); this.env4 = is_drone ? 1.0 : this.slide(gate4, this.env4, att_4, dec_4);
+            this.last_e1 = env1; this.last_e2 = env2;
+
+            let heat4 = Math.tanh(this.last_v4 * 1.5); this.slew_v4 += (heat4 - this.slew_v4) * 0.02; let bleed_pm1 = this.slew_v4 * m_v1_bleed * 3.0;
+            this.pitch_env1 = this.slide(held_trig1, this.pitch_env1, 1, 800); let freq1 = (40 + (m_v1_mass * 100)) * (1.0 + (this.pitch_env1 * 8.0)) * pitch_sag; this.phase1 = this.wrap(this.phase1 + (freq1 / sr), 0, 1);
+            let sine_phase1 = this.wrap(this.phase1 + bleed_pm1, 0, 1); let sine1 = Math.sin(sine_phase1 * this.TWOPI);
+            this.knock_env = this.slide(held_trig1, this.knock_env, 1, 300); let knock1 = this.pink_filter * this.knock_env * 0.4;
+            let drive1 = 1.5 + (m_v1_matter * 2.0); let voice1 = Math.tanh((sine1 + knock1) * drive1) * env1 * 1.5;
+
+            let d_last_v1 = this.last_v1 - this.prev_last_v1; this.prev_last_v1 = this.last_v1;
+            let heat1 = Math.tanh(d_last_v1 * 10.0); this.slew_v1 += (heat1 - this.slew_v1) * 0.02; let bleed_pm2 = this.slew_v1 * m_v2_bleed * 8.0;
+            this.pitch_env2 = this.slide(held_trig2, this.pitch_env2, 1, 1200); let freq2 = (30 + (m_v2_mass * 80)) * (1.0 + (this.pitch_env2 * 2.0)) * pitch_sag; this.phase2 = this.wrap(this.phase2 + (freq2 / sr), 0, 1);
+            let sine_phase2 = this.wrap(this.phase2 + bleed_pm2, 0, 1); let sine2 = Math.sin(sine_phase2 * this.TWOPI);
+            let drive2 = 1.2 + (m_v2_matter * 1.5); let voice2 = Math.tanh(sine2 * drive2) * env2 * 1.5;
+
+            let is_glass3 = this.s_v3_matter_raw < 0.01; let is_glass4 = this.s_v4_matter_raw < 0.01;
+
+            let heat2 = Math.tanh(this.last_v2 * 1.5); this.slew_v2 += (heat2 - this.slew_v2) * 0.02; let bleed_fm3 = this.slew_v2 * m_v3_bleed * 2500.0;
+            let wood_freq = (40 + (m_v3_mass * 2000)) * pitch_sag; if(this.p3_acc === undefined) this.p3_acc = 0; this.p3_acc = this.wrap(this.p3_acc + (wood_freq + bleed_fm3)/sr, 0, 1); let strike_core3 = Math.sin(this.p3_acc * this.TWOPI) * this.env3;
+            let fold_drive3 = strike_core3 * (1.0 + (m_v3_matter * 8.0)); let warped_drive3 = fold_drive3 + (this.safepow(Math.abs(fold_drive3), 1.7) * this.s_v3_warp * 2.5); let folded_out3 = Math.sin(warped_drive3 * this.TWOPI);
+            this.g3_slide = this.slide(gate3, this.g3_slide, 1, 5); let analog_v3 = (folded_out3 + (Math.pow(folded_out3, 3) * 0.333) + (white_core * this.g3_slide * 0.1)) * 0.12; let voice3 = is_glass3 ? (strike_core3 * 0.4) : analog_v3;
+
+            let heat3 = Math.tanh(this.last_v3 * 1.5); this.slew_v3 += (heat3 - this.slew_v3) * 0.02; let bleed_fm4 = this.slew_v3 * m_v4_bleed * 4000.0;
+            let metal_freq = (20 + (m_v4_mass * 3000)) * pitch_sag; if(this.p4_acc === undefined) this.p4_acc = 0; this.p4_acc = this.wrap(this.p4_acc + (metal_freq + bleed_fm4)/sr, 0, 1); let strike_core4 = Math.sin(this.p4_acc * this.TWOPI) * this.env4;
+            let fold_drive4 = strike_core4 * (1.0 + (m_v4_matter * 8.0)); let warped_drive4 = fold_drive4 + (this.safepow(Math.abs(fold_drive4), 1.7) * this.s_v4_warp * 2.5); let folded_out4 = Math.sin(warped_drive4 * this.TWOPI);
+            this.g4_slide = this.slide(gate4, this.g4_slide, 1, 5); let analog_v4 = (folded_out4 + (Math.pow(folded_out4, 3) * 0.333) + (white_core * this.g4_slide * 0.1)) * 0.12; let voice4 = is_glass4 ? (strike_core4 * 0.4) : analog_v4;
+
+            this.last_v1 = isNaN(voice1) ? 0 : voice1; this.last_v2 = isNaN(voice2) ? 0 : voice2; this.last_v3 = isNaN(voice3) ? 0 : voice3; this.last_v4 = isNaN(voice4) ? 0 : voice4;
+            this.v1_mute_slide = this.slide(this.p.v1_mute, this.v1_mute_slide, 10, 10); this.v1_mute_slide2 = this.slide(1 - this.v1_mute_slide, this.v1_mute_slide2, 10, 10); let v1_out = voice1 * this.s_v1_vol * this.v1_mute_slide2;
+            this.v2_mute_slide = this.slide(this.p.v2_mute, this.v2_mute_slide, 10, 10); this.v2_mute_slide2 = this.slide(1 - this.v2_mute_slide, this.v2_mute_slide2, 10, 10); let v2_out = voice2 * this.s_v2_vol * this.v2_mute_slide2;
+            this.v3_mute_slide = this.slide(this.p.v3_mute, this.v3_mute_slide, 10, 10); this.v3_mute_slide2 = this.slide(1 - this.v3_mute_slide, this.v3_mute_slide2, 10, 10); let v3_out = voice3 * this.s_v3_vol * this.v3_mute_slide2;
+            this.v4_mute_slide = this.slide(this.p.v4_mute, this.v4_mute_slide, 10, 10); this.v4_mute_slide2 = this.slide(1 - this.v4_mute_slide, this.v4_mute_slide2, 10, 10); let v4_out = voice4 * this.s_v4_vol * this.v4_mute_slide2;
+            let tectonic_global_sum = v1_out + v2_out + (v3_out * 0.5) + (v4_out * 0.5);
+            let env_in = Math.abs(tectonic_global_sum); let delta_vac = env_in - this.vactrol_state; let slew_rate = delta_vac > 0 ? 0.05 : 0.001; this.vactrol_state = this.vactrol_state + (delta_vac * slew_rate);
+            let is_ouroboros = (this.s_liquefaction > 0.85 && this.s_collapse > 0.85) ? 1.0 : 0.0; let ouroboros_feed = Math.tanh((this.last_tap_L + this.last_tap_R) * 0.5) * is_ouroboros * 1.35;
+            let crinkle_amt = Math.min(this.s_collapse * 2.0, 1.0); let halo_amt = Math.max(0.0, (this.s_collapse - 0.5) * 2.0);
+            this.flutter_acc = this.slide(this.noise(), this.flutter_acc, 800, 800); let flutter = this.flutter_acc * crinkle_amt * 250;
+            let v34_mix = v3_out + v4_out; this.crinkle_del.write(v34_mix); let live_crinkle = this.crinkle_del.read(300 + flutter, "spline");
+            let t1 = this.rev1.read(2053, "linear"); let t2 = this.rev2.read(4517, "linear"); this.rev1.write(4.0 * Math.tanh((live_crinkle + (t2 * 0.85) + ouroboros_feed) * 0.25)); this.rev2.write(4.0 * Math.tanh((live_crinkle + (t1 * 0.85) + ouroboros_feed) * 0.25)); let raw_halo = (t1 + t2) * 0.5;
+            let breath_cutoff = Math.max(0.001, Math.min(1.0, 0.01 + (this.vactrol_state * halo_amt * 1.5))); this.halo_lp = (this.halo_lp * (1 - breath_cutoff)) + (raw_halo * breath_cutoff);
+            let void_total = (live_crinkle * (1 - halo_amt)) + (this.halo_lp * halo_amt);
+            let tumble_amt = Math.max(0.0, (this.s_liquefaction - 0.5) * 2.0); let delay_in = (void_total * this.s_liquefaction);
+            let shear_L = 1.0 - (this.s_shear * 0.15); let shear_R = 1.0 + (this.s_shear * 0.15);
+            let safe_base_hz = Math.max(0.001, base_hz); let base_time_L = (0.75 / safe_base_hz) * sr * shear_L; let base_time_R = (0.333 / safe_base_hz) * sr * shear_R;
+            if(this.sag_off_L === undefined) this.sag_off_L = 0; if(this.sag_off_R === undefined) this.sag_off_R = 0;
+            this.sag_off_L = this.slide(this.vactrol_state * tumble_amt * sr * 0.04, this.sag_off_L, 2000, 20000); this.sag_off_R = this.slide(this.vactrol_state * tumble_amt * sr * 0.06, this.sag_off_R, 2000, 20000);
+            let read_time_L = base_time_L + this.sag_off_L + doppler_sag; let read_time_R = base_time_R + this.sag_off_R + (doppler_sag * 1.2);
+            let tap_L_raw = this.del_L.read(read_time_L, "spline"); let tap_R_raw = this.del_R.read(read_time_R, "spline");
+            this.last_tap_L = tap_L_raw; this.last_tap_R = tap_R_raw;
+            let damp_coeff = 1.0 - (tumble_amt * 0.85); this.damp_L = (this.damp_L * damp_coeff) + (tap_L_raw * (1 - damp_coeff)); this.damp_R = (this.damp_R * damp_coeff) + (tap_R_raw * (1 - damp_coeff));
+            let sat_L = Math.tanh(this.damp_L * (1.0 + tumble_amt * 1.5)); let sat_R = Math.tanh(this.damp_R * (1.0 + tumble_amt * 1.5));
+            this.del_L.write(delay_in + (sat_L * 0.45)); this.del_R.write(delay_in + (sat_R * 0.45));
+            let tap_L = sat_L * this.s_liquefaction; let tap_R = sat_R * this.s_liquefaction;
+            let sliced_void = void_total * chop_mix; let sliced_tap_L = tap_L * chop_mix; let sliced_tap_R = tap_R * chop_mix;
+            let mix_base_L = (tectonic_global_sum + sliced_void + sliced_tap_L) * amp_sag; let mix_base_R = (tectonic_global_sum + sliced_void + sliced_tap_R) * amp_sag;
+            let bus_energy = Math.abs(mix_base_L + mix_base_R) * 0.5; this.opto_state = this.slide(bus_energy, this.opto_state, 400, 8000);
+            let comp_ratio = 1.0 + (this.s_bake * 5.0); let gain_reduction = 1.0 / (1.0 + (this.opto_state * comp_ratio)); let makeup_gain = 1.0 + (this.s_bake * 2.5);
+            let glued_L = mix_base_L * gain_reduction * makeup_gain; let glued_R = mix_base_R * gain_reduction * makeup_gain;
+            let drive_L = glued_L * (1.0 + (this.s_bake * 3.0)); let drive_R = glued_R * (1.0 + (this.s_bake * 3.0));
+            let transformer_L = Math.tanh(drive_L) + (drive_L * drive_L * 0.15 * this.s_bake); let transformer_R = Math.tanh(drive_R) + (drive_R * drive_R * 0.15 * this.s_bake);
+            let out1 = transformer_L - this.dc1_in + 0.995 * this.dc1_out; this.dc1_in = transformer_L; this.dc1_out = out1;
+            let out2 = transformer_R - this.dc2_in + 0.995 * this.dc2_out; this.dc2_in = transformer_R; this.dc2_out = out2;
+            let safe1 = isNaN(out1) ? 0 : out1; let safe2 = isNaN(out2) ? 0 : out2;
+            let pk = Math.max(Math.abs(safe1), Math.abs(safe2));
+            let desG = pk > 0.90 ? (0.90 / pk) : 1.0;
+            if (desG < this.limGain) this.limGain += (desG - this.limGain) * 0.35;
+            else this.limGain += (desG - this.limGain) * (1.0 / Math.max(1.0, sr * 0.06));
+            outL[i] = 0.95 * Math.tanh((safe1 * this.limGain) / 0.95);
+            outR[i] = 0.95 * Math.tanh((safe2 * this.limGain) / 0.95);
+        }
+        if (this.isRec) {
+            this.port.postMessage({ type: 'rec_chunk', l: new Float32Array(outL), r: new Float32Array(outR) });
+        }
+        this.fc += outL.length;
+        if (this.fc >= 1024) { this.port.postMessage({ type: 'telemetry', envs: [this.last_e1, this.last_e2, this.env3, this.env4] }); this.fc = 0; }
+        return true;
+    }
+}
+registerProcessor('karst-node', KarstProcessor);
+`;
+let audioCtx = null;
+let karstNode = null;
+let analyzer = null;
+let stateA = null;
+let stateB = null;
+let isRecording = false;
+let recBuffersL = [];
+let recBuffersR = [];
+let recLength = 0;
+
+async function initBrowserAudio() {
+    if (IS_JUCE || audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const blob = new Blob([workletString], { type: 'application/javascript' });
+    const blobUrl = URL.createObjectURL(blob);
+    await audioCtx.audioWorklet.addModule(blobUrl);
+    URL.revokeObjectURL(blobUrl);
+    karstNode = new AudioWorkletNode(audioCtx, 'karst-node', { outputChannelCount: [2] });
+    karstNode.port.onmessage = (e) => {
+        if (e.data.type === 'telemetry') {
+            const [e1, e2, e3, e4] = e.data.envs;
+            liveEnvs = [e1, e2, e3, e4];
+            updateHeaderActivity(0, e1, 166, 122, 60);
+            updateHeaderActivity(1, e2, 140, 150, 144);
+            updateHeaderActivity(2, e3, 156, 163, 82);
+            updateHeaderActivity(3, e4, 72, 126, 158);
+        } else if (e.data.type === 'seq_tick') {
+            advanceBrowserSequencer();
+        } else if (e.data.type === 'rec_chunk' && isRecording) {
+            recBuffersL.push(e.data.l);
+            recBuffersR.push(e.data.r);
+            recLength += e.data.l.length;
+        }
+    };
+    analyzer = audioCtx.createAnalyser();
+    analyzer.fftSize = 512;
+    scopeData = new Uint8Array(analyzer.frequencyBinCount);
+    karstNode.connect(analyzer);
+    analyzer.connect(audioCtx.destination);
+    isPlaying = true;
+    btnActivateEl.classList.add('active');
+    for (const id in knobElsById) sendParam(id, baseParams[id]);
+    for (const id in muteElsById) sendParam(id, parseFloat(muteElsById[id].dataset.val));
+    sendParam('seq_trig_mode', seqTrigMode ? 1 : 0);
+}
+
+function exportBrowserWav() {
+    if (!audioCtx || recLength === 0) return;
+    const interleaved = new Float32Array(recLength * 2);
+    let offset = 0;
+    for (let i = 0; i < recBuffersL.length; i++) {
+        const bufL = recBuffersL[i];
+        const bufR = recBuffersR[i];
+        for (let j = 0; j < bufL.length; j++) {
+            interleaved[offset++] = bufL[j];
+            interleaved[offset++] = bufR[j];
+        }
+    }
+    const buffer = new ArrayBuffer(44 + interleaved.length * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + interleaved.length * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 2, true);
+    view.setUint32(24, audioCtx.sampleRate, true);
+    view.setUint32(28, audioCtx.sampleRate * 4, true);
+    view.setUint16(32, 4, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, interleaved.length * 2, true);
+    let o = 44;
+    for (let i = 0; i < interleaved.length; i++, o += 2) {
+        const s = Math.max(-1, Math.min(1, interleaved[i]));
+        view.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+    const blob = new Blob([view], { type: 'audio/wav' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const pName = (presetKeys[currentPresetIdx] || 'init').replace(/[^A-Za-z0-9_-]+/g, '_');
+    a.href = url;
+    a.download = `KARST_v0.2.3-beta_${pName === 'init' ? 'RAW' : pName}.wav`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const btnRecEl = document.getElementById('btn-rec');
+if (btnRecEl && !IS_JUCE) {
+    btnRecEl.title = 'Record Stereo WAV Output';
+    btnRecEl.addEventListener('click', async () => {
+        if (!audioCtx) await initBrowserAudio();
+        if (audioCtx && audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+            isPlaying = true;
+            btnActivateEl.classList.add('active');
+        }
+        if (!karstNode) return;
+        if (!isRecording) {
+            recBuffersL = [];
+            recBuffersR = [];
+            recLength = 0;
+            isRecording = true;
+            karstNode.port.postMessage({ type: 'set_rec', active: true });
+            btnRecEl.classList.add('active-red');
+        } else {
+            isRecording = false;
+            karstNode.port.postMessage({ type: 'set_rec', active: false });
+            btnRecEl.classList.remove('active-red');
+            exportBrowserWav();
+        }
+    });
+}
+
+function advanceBrowserSequencer() {
+    browserGlobalStep++;
+    const trigFlags = [false, false, false, false];
+    for (let v = 0; v < 4; v++) {
+        const len = Math.max(1, Math.min(64, laneLengths[v] || 16));
+        const s = browserGlobalStep % len;
+        lanePlaySteps[v] = s;
+        if (seqTracks[v][s].trig) {
+            trigFlags[v] = true;
+            if (seqTrigMode && karstNode) karstNode.port.postMessage({ type: 'ext_trig', v });
+        }
+    }
+    for (let pId of allLockableParams) {
+        const owner = ownerVoiceOf(pId);
+        let foundLock = false;
+        let lockedVal = baseParams[pId];
+        if (owner >= 0 && seqTracks[owner][lanePlaySteps[owner]].locks[pId] !== undefined) {
+            foundLock = true;
+            lockedVal = seqTracks[owner][lanePlaySteps[owner]].locks[pId];
+        }
+        if (!foundLock) {
+            for (let v = 0; v < 4; v++) {
+                if (seqTracks[v][lanePlaySteps[v]].locks[pId] !== undefined) {
+                    foundLock = true;
+                    lockedVal = seqTracks[v][lanePlaySteps[v]].locks[pId];
+                }
+            }
+        }
+        if (foundLock) {
+            sendParam(pId, lockedVal);
+            if (editingStep === null && knobElsById[pId]) {
+                setKnobVisual(knobElsById[pId], lockedVal);
+                knobElsById[pId].classList.add('mod-active');
+            }
+        } else if (owner < 0 || !seqTrigMode || trigFlags[owner]) {
+            sendParam(pId, baseParams[pId]);
+            if (editingStep === null && knobElsById[pId]) {
+                setKnobVisual(knobElsById[pId], baseParams[pId]);
+                knobElsById[pId].classList.remove('mod-active');
+            }
+        }
+    }
+    updatePlayheadCells();
+}
+
+if (!IS_JUCE) {
+    setInterval(() => {
+        if (!isDrifting || !isPlaying || editingStep !== null) return;
+        for (const id in knobElsById) {
+            if (id !== 'seq_drag') {
+                const v = Math.max(0, Math.min(1, baseParams[id] + (Math.random() - 0.5) * 0.002));
+                setKnobValue(knobElsById[id], v, 'preset');
+            }
+        }
+    }, 50);
+}
+
+// JUCE 8 state hydration & 60 Hz delta-diffed telemetry
+if (IS_JUCE) {
+    window.__JUCE__.backend.addEventListener('karstState', (state) => {
+        if (!state) return;
+
+        if (typeof state.version === 'string') {
+            const verEl = document.getElementById('ver-stamp');
+            if (verEl) verEl.textContent = 'v' + state.version;
+        }
+
+        if (state.params) {
+            for (const key in state.params) {
+                const val = state.params[key];
+                if (key === 'active') {
+                    isPlaying = val >= 0.5;
+                    btnActivateEl.classList.toggle('active', isPlaying);
+                } else if (key === 'seq_trig_mode') {
+                    seqTrigMode = val >= 0.5;
+                    btnSeqTrigEl.classList.toggle('active', seqTrigMode);
+                    btnSeqTrigEl.textContent = seqTrigMode ? 'SEQ TRIG: ON' : 'SEQ TRIG: OFF';
+                } else if (knobElsById[key]) {
+                    baseParams[key] = val;
+                    setKnobVisual(knobElsById[key], val, true);
+                } else if (muteElsById[key]) {
+                    setMuteValue(muteElsById[key], val >= 0.5, true);
+                }
+            }
+        }
+
+        if (Array.isArray(state.laneLengths) && state.laneLengths.length === 4) {
+            for (let v = 0; v < 4; v++) {
+                laneLengths[v] = Math.max(1, Math.min(64, parseInt(state.laneLengths[v], 10) || 16));
+            }
+        } else if (typeof state.seqLength === 'number') {
+            const len = Math.max(1, Math.min(64, state.seqLength));
+            laneLengths = [len, len, len, len];
+        }
+
+        if (typeof state.activeTrack === 'number' && state.activeTrack >= 0 && state.activeTrack < 4) {
+            activeTrack = state.activeTrack;
+            for (let i = 0; i < vSelBtns.length; i++) {
+                vSelBtns[i].classList.toggle('active', i === activeTrack);
+            }
+        }
+
+        if (typeof state.viewPage === 'number') {
+            const maxPages = getMaxPagesForTrack(activeTrack);
+            viewPage = Math.max(0, Math.min(maxPages - 1, state.viewPage));
+        }
+        updateLenAndPageLabels();
+
+        if (Array.isArray(state.seqTracks)) {
+            for (let v = 0; v < 4 && v < state.seqTracks.length; v++) {
+                for (let s = 0; s < 64 && s < state.seqTracks[v].length; s++) {
+                    seqTracks[v][s].trig = Boolean(state.seqTracks[v][s].trig);
+                    seqTracks[v][s].locks = state.seqTracks[v][s].locks || {};
+                }
+            }
+        }
+
+        if (state.perf) {
+            isDrifting = Boolean(state.perf.drift);
+            driftBtnEl.classList.toggle('active', isDrifting);
+            updateAbUi(Boolean(state.perf.hasA), Boolean(state.perf.hasB), typeof state.perf.abMix === 'number' ? state.perf.abMix : 0);
+        }
+
+        if (state.ui) {
+            if (typeof state.ui.zoom === 'number') {
+                uiZoom = state.ui.zoom;
+                if (zoomBtnEl) zoomBtnEl.textContent = Math.round(uiZoom * 100) + '%';
+            }
+            if (typeof state.ui.horizonOpen === 'boolean') horizonOpen = state.ui.horizonOpen;
+            if (typeof state.ui.horizon2x === 'boolean') horizon2x = state.ui.horizon2x;
+            applyHorizonUiState(false);
+        }
+
+        if (state.presets && typeof state.presets === 'object') {
+            presets = state.presets;
+            refreshPresetList();
+        }
+
+        if (Array.isArray(state.playSteps) && state.playSteps.length === 4) {
+            for (let v = 0; v < 4; v++) lanePlaySteps[v] = state.playSteps[v] || 0;
+        } else if (typeof state.playStep === 'number') {
+            lanePlaySteps[activeTrack] = state.playStep;
+        }
+
+        recomputeSeqDensity();
+        updateExtTempoIndicator();
+        renderSequencerSteps();
+        fitToScreen();
+    });
+
+    window.__JUCE__.backend.addEventListener('karstTelemetry', (t) => {
+        if (!t) return;
+
+        if (Array.isArray(t.envs) && t.envs.length === 4) {
+            liveEnvs = t.envs;
+            updateHeaderActivity(0, t.envs[0], 166, 122, 60);
+            updateHeaderActivity(1, t.envs[1], 140, 150, 144);
+            updateHeaderActivity(2, t.envs[2], 156, 163, 82);
+            updateHeaderActivity(3, t.envs[3], 72, 126, 158);
+        }
+
+        if (Array.isArray(t.scope) && t.scope.length > 0) {
+            if (scopeData.length !== t.scope.length) scopeData = new Uint8Array(t.scope.length);
+            for (let i = 0; i < t.scope.length; i++) scopeData[i] = t.scope[i];
+        }
+
+        if (t.hostSync) {
+            const prevHas = hostSync.hasHost;
+            hostSync.hasHost = Boolean(t.hostSync.hasHost);
+            hostSync.playing = Boolean(t.hostSync.playing);
+            if (typeof t.hostSync.bpm === 'number') hostSync.bpm = t.hostSync.bpm;
+            if (prevHas !== hostSync.hasHost) updateExtTempoIndicator();
+        }
+
+        if (t.perf) {
+            isDrifting = Boolean(t.perf.drift);
+            driftBtnEl.classList.toggle('active', isDrifting);
+            if (!isAbDragging) {
+                updateAbUi(Boolean(t.perf.hasA), Boolean(t.perf.hasB), typeof t.perf.abMix === 'number' ? t.perf.abMix : 0);
+            }
+        }
+
+        if (Array.isArray(t.playSteps) && t.playSteps.length === 4) {
+            const prevActivePlay = lanePlaySteps[activeTrack];
+            for (let v = 0; v < 4; v++) lanePlaySteps[v] = t.playSteps[v] || 0;
+            if (lanePlaySteps[activeTrack] !== prevActivePlay) updatePlayheadCells();
+        } else if (typeof t.playStep === 'number' && t.playStep !== lanePlaySteps[activeTrack]) {
+            lanePlaySteps[activeTrack] = t.playStep;
+            updatePlayheadCells();
+        }
+
+        if (t.base) {
+            if (typeof t.base.active === 'number') {
+                isPlaying = t.base.active >= 0.5;
+                btnActivateEl.classList.toggle('active', isPlaying);
+            }
+            if (typeof t.base.seq_trig_mode === 'number') {
+                const tm = t.base.seq_trig_mode >= 0.5;
+                if (tm !== seqTrigMode) {
+                    seqTrigMode = tm;
+                    btnSeqTrigEl.classList.toggle('active', seqTrigMode);
+                    btnSeqTrigEl.textContent = seqTrigMode ? 'SEQ TRIG: ON' : 'SEQ TRIG: OFF';
+                    updateExtTempoIndicator();
+                }
+            }
+            for (const key in t.base) {
+                if (key === activeDragKnobId) continue;
+                if (muteElsById[key]) {
+                    setMuteValue(muteElsById[key], t.base[key] >= 0.5, true);
+                } else if (knobElsById[key]) {
+                    baseParams[key] = t.base[key];
+                    if (editingStep === null) {
+                        const isMod = Boolean(t.mod && t.mod[key]);
+                        const displayVal = (t.eff && typeof t.eff[key] === 'number') ? t.eff[key] : t.base[key];
+                        setKnobVisual(knobElsById[key], displayVal);
+                        knobElsById[key].classList.toggle('mod-active', isMod);
+                    }
+                }
+            }
+        }
+
+        if (t.seqSync) {
+            const ss = t.seqSync;
+            if (typeof ss.activeTrack === 'number' && ss.activeTrack >= 0 && ss.activeTrack < 4) {
+                activeTrack = ss.activeTrack;
+                for (let i = 0; i < vSelBtns.length; i++) {
+                    vSelBtns[i].classList.toggle('active', i === activeTrack);
+                }
+            }
+            if (Array.isArray(ss.laneLengths) && ss.laneLengths.length === 4) {
+                for (let v = 0; v < 4; v++) {
+                    laneLengths[v] = Math.max(1, Math.min(64, parseInt(ss.laneLengths[v], 10) || 16));
+                }
+            } else if (typeof ss.seqLength === 'number') {
+                laneLengths[activeTrack] = Math.max(1, Math.min(64, ss.seqLength));
+            }
+            if (typeof ss.viewPage === 'number') {
+                const maxPages = getMaxPagesForTrack(activeTrack);
+                viewPage = Math.max(0, Math.min(maxPages - 1, ss.viewPage));
+            }
+            updateLenAndPageLabels();
+            if (Array.isArray(ss.tracks)) {
+                for (let v = 0; v < 4 && v < ss.tracks.length; v++) {
+                    for (let s = 0; s < 64 && s < ss.tracks[v].length; s++) {
+                        seqTracks[v][s].trig = Boolean(ss.tracks[v][s].trig);
+                        seqTracks[v][s].locks = ss.tracks[v][s].locks || {};
+                    }
+                }
+            }
+            recomputeSeqDensity();
+            if (editingStep !== null) syncKnobsToEditState();
+            renderSequencerSteps();
+        }
+
+        if (t.presetsSync) {
+            if (t.presetsSync.presets && typeof t.presetsSync.presets === 'object') {
+                presets = t.presetsSync.presets;
+                refreshPresetList();
+            }
+            if (typeof t.presetsSync.activeName === 'string' && t.presetsSync.activeName.length > 0) {
+                const idx = presetKeys.indexOf(t.presetsSync.activeName);
+                if (idx >= 0) currentPresetIdx = idx;
+                presetLabelEl.textContent = t.presetsSync.activeName;
+            }
+        }
+    });
+
+    emitJuce('karstReady', {});
+}
+</script>
+</body>
+</html>
